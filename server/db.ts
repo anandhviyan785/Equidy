@@ -34,6 +34,8 @@ function standardPostgres(url: string): Sql {
     max: 1,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 8_000,
+    statement_timeout: 8_000,
+    query_timeout: 8_000,
     ssl: sslOptions(ca),
   });
   // Idle clients can be dropped by the pooler; without a listener Node treats the event as an uncaught exception.
