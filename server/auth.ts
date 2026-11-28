@@ -176,7 +176,11 @@ export function requireUser(req: Request, res: Response, next: NextFunction) {
     if (!user) return void res.status(401).json({ error: "Please sign in to continue." });
     res.locals.user = user;
     next();
-  }, () => void res.status(503).json({ error: "Temporarily unavailable. Please try again shortly." }));
+  }, (err) => {
+    console.error("[equidy] requireUser failed:", err);
+    void reportError(err, "requireUser");
+    res.status(503).json({ error: "Temporarily unavailable. Please try again shortly." });
+  });
 }
 
 // ---------------- routes ----------------
@@ -312,7 +316,9 @@ authRouter.post("/delete", asyncHandler(async (req, res) => {
   let user: SessionUser | null;
   try {
     user = await liveSessionUser(req, true);
-  } catch {
+  } catch (err) {
+    console.error("[equidy] delete: session check failed:", err);
+    void reportError(err, "POST /api/auth/delete session check");
     return void res.status(503).json({ error: "Temporarily unavailable. Please try again shortly." });
   }
   if (!user) return void res.status(401).json({ error: "Please sign in to continue." });
