@@ -121,7 +121,8 @@ export function readSession(req: Request): SessionUser | null {
 }
 
 const REVOCATION_REPORT_INTERVAL_MS = 60_000;
-let lastRevocationReport = 0;
+// Throttled per mode so a fail-open event cannot suppress a fail-closed report.
+const lastRevocationReport: Record<"open" | "closed", number> = { open: 0, closed: 0 };
 
 /**
  * True when the session belongs to an account deleted or reset after the session was issued.
@@ -133,9 +134,10 @@ async function sessionRevoked(session: { user: SessionUser; issuedAt: number }, 
   } catch (err) {
     console.warn("[equidy] deleted-account check unavailable:", err instanceof Error ? err.message : String(err));
     // Report at most once a minute and never block the request on the monitoring flush.
-    if (Date.now() - lastRevocationReport > REVOCATION_REPORT_INTERVAL_MS) {
-      lastRevocationReport = Date.now();
-      void reportError(err, strict ? "session revocation check (failing closed)" : "session revocation check (failing open)");
+    const mode = strict ? "closed" : "open";
+    if (Date.now() - lastRevocationReport[mode] > REVOCATION_REPORT_INTERVAL_MS) {
+      lastRevocationReport[mode] = Date.now();
+      void reportError(err, `session revocation check (failing ${mode})`);
     }
     if (strict) throw err;
     return false;
