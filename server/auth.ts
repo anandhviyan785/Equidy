@@ -197,8 +197,16 @@ export const authRouter = express.Router();
 authRouter.use(express.urlencoded({ extended: false })); // Apple posts its callback as a form
 
 authRouter.get("/session", asyncHandler(async (req, res) => {
-  const session = await liveSession(req);
-  if (session && Date.now() - session.issuedAt > RENEW_AFTER_MS) startSession(res, session.user);
+  // Never mint a fresh cookie from a session whose revocation status is unknown (DB outage).
+  let session: { user: SessionUser; issuedAt: number } | null;
+  let revocationChecked = true;
+  try {
+    session = await liveSession(req, true);
+  } catch {
+    revocationChecked = false;
+    session = readSessionDetails(req);
+  }
+  if (session && revocationChecked && Date.now() - session.issuedAt > RENEW_AFTER_MS) startSession(res, session.user);
   res.json({
     user: session?.user ?? null,
     providers: await getProviders(),
