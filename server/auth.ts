@@ -208,7 +208,8 @@ authRouter.get("/session", asyncHandler(async (req, res) => {
   let revocationChecked = true;
   try {
     session = await liveSession(req, true);
-  } catch {
+  } catch (err) {
+    console.warn("[equidy] /session revocation check failed, serving unverified session:", err);
     revocationChecked = false;
     session = readSessionDetails(req);
   }
