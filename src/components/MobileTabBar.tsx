@@ -23,7 +23,8 @@ export function MobileTabBar() {
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const conversations = useChats((s) => s.conversations.slice(0, 5));
+  const allConversations = useChats((s) => s.conversations);
+  const conversations = allConversations.slice(0, 5);
   const moreActive = MORE.some((item) => location.pathname.startsWith(item.to));
 
   useEffect(() => { setOpen(false); }, [location.pathname]);
