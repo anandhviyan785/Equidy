@@ -305,7 +305,13 @@ authRouter.post("/clerk", express.json(), async (req, res) => {
   try {
     const { user, isNew } = await verifyClerkUser(token);
     startSession(res, user);
-    if (isNew && user.email) await sendWelcomeEmail(user.email, user.name);
+    if (isNew && user.email) {
+      // A failed welcome email must not turn a successful sign-in into a 401.
+      await sendWelcomeEmail(user.email, user.name).catch((e) => {
+        console.warn("[equidy] Clerk welcome email failed:", e);
+        void reportError(e, "clerk welcome email");
+      });
+    }
     res.json({ user });
   } catch (err) {
     console.warn("[equidy] Clerk sign-in rejected:", (err as Error).message);
