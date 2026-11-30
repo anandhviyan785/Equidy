@@ -26,6 +26,7 @@ export function TextField({ id, label, value, onChange, error, type = "text", au
         id={id}
         type={type}
         className={cn("input h-11", error && "border-down/60")}
+        maxLength={type === "email" ? 254 : 100}
         autoComplete={autoComplete}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -61,6 +62,7 @@ export function PasswordField({ id = "password", label = "Password", value, onCh
           id={id}
           type={show ? "text" : "password"}
           className={cn("input h-11 pr-11", error && "border-down/60")}
+          maxLength={200}
           autoComplete={autoComplete}
           value={value}
           onChange={(e) => onChange(e.target.value)}

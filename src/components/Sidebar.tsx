@@ -125,8 +125,9 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                           autoFocus
                           defaultValue={c.title}
                           aria-label="Rename conversation"
+                          maxLength={80}
                           className="input mx-1 my-0.5 h-8"
-                          onBlur={(e) => { rename(c.id, e.target.value.trim() || c.title); setEditing(null); }}
+                          onBlur={(e) => { rename(c.id, e.target.value.trim().slice(0, 80) || c.title); setEditing(null); }}
                           onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditing(null); }}
                         />
                       ) : (

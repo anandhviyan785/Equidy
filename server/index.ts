@@ -6,6 +6,13 @@ import { app, hasKey, MODEL, PROVIDER } from "./app.js";
 import { authEnabled, getProviders } from "./auth.js";
 import { accountsEnabled } from "./accounts.js";
 import { servicesStatus } from "./api.js";
+import { envStatus } from "./config.js";
+
+// Fail fast on a bad configuration (details are logged by envStatus).
+if (!envStatus().ok) {
+  console.error("[equidy] refusing to start: fix the config errors above (see .env.example).");
+  process.exit(1);
+}
 
 const PORT = Number(process.env.PORT ?? 8787);
 

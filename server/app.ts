@@ -8,9 +8,13 @@ import { reportError } from "./monitoring.js";
 import { relevantHeadlines, sanitizeHeadline } from "./vector.js";
 import { asyncHandler } from "./async.js";
 import { FRESHNESS_RULES, currentTimeNote } from "./freshness.js";
+import { rejectCrossSite, securityHeaders } from "./security.js";
+import { envStatus } from "./config.js";
+import { chatBody, parseBody, titleBody } from "./schemas.js";
 
 export { MODEL, PROVIDER };
 export const hasKey = PROVIDER !== null;
+const API_REQUESTS_PER_MINUTE = 300;
 const NOT_CONFIGURED = "The AI assistant is not configured on this server.";
 
 const SYSTEM = `You are Equidy, a financial intelligence assistant inside an investment analytics platform.
@@ -39,29 +43,32 @@ Guidelines:
 // The Express app is shared by the long-running server (server/index.ts) and the Vercel function (api/index.ts).
 export const app = express();
 app.set("trust proxy", 1); // behind Vercel/Render proxies: req.ip is the visitor, not the proxy
+app.disable("x-powered-by");
+app.use(securityHeaders);
+
+app.get("/api/health", (_req, res) => {
+  const config = envStatus();
+  res.status(config.ok ? 200 : 500).json({ ok: config.ok, ai: hasKey, model: hasKey ? MODEL : null, services: servicesStatus(), ...(config.ok ? {} : { config: "invalid" }) });
+});
+
+// Fail fast: a misconfigured server answers every route with a clear error instead of half-working.
+app.use("/api", (_req, res, next) => {
+  if (envStatus().ok) return next();
+  res.status(500).json({ error: "The server is misconfigured. Please try again later." });
+});
+
+app.use("/api", rejectCrossSite);
+// Broad per-visitor ceiling on every API call; individual routes add tighter limits.
+app.use("/api", throttle("api", API_REQUESTS_PER_MINUTE));
 app.use(express.json({ limit: "4mb" }));
 app.use("/api/auth", authRouter);
 app.use("/api", apiRouter);
 
-app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, ai: hasKey, model: hasKey ? MODEL : null, services: servicesStatus() });
-});
-
-type Incoming = { role: "user" | "assistant"; content: string };
-
-// Short summary title for a conversation, shown in the sidebar.
-/** Keeps only well-formed chat messages from untrusted input. */
-export function cleanMessages(raw: unknown): Incoming[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (m): m is Incoming => !!m && typeof m === "object" && ((m as Incoming).role === "user" || (m as Incoming).role === "assistant") && typeof (m as Incoming).content === "string",
-  );
-}
-
 app.post("/api/title", requireAuth, throttle("title", 30), asyncHandler(async (req, res) => {
   if (!hasKey) return void res.status(503).json({ error: NOT_CONFIGURED });
-  const messages = (req.body as { messages?: unknown } | undefined)?.messages;
-  const transcript = cleanMessages(messages)
+  const body = parseBody(titleBody, req.body);
+  if (!body) return void res.status(400).json({ error: "No messages to summarise." });
+  const transcript = body.messages
     .slice(0, 6)
     .map((m) => `${m.role === "user" ? "User" : "Equidy"}: ${m.content.slice(0, 1500)}`)
     .join("\n\n");
@@ -89,8 +96,13 @@ app.post("/api/chat", requireAuth, throttle("chat", 20), asyncHandler(async (req
     res.status(503).json({ error: NOT_CONFIGURED });
     return;
   }
-  const { messages, context, symbols } = (req.body ?? {}) as { messages?: unknown; context?: string; symbols?: unknown };
-  const clean = cleanMessages(messages)
+  const body = parseBody(chatBody, req.body);
+  if (!body) {
+    res.status(400).json({ error: "That message couldn't be sent. Please try again." });
+    return;
+  }
+  const { messages, context, symbols } = body;
+  const clean = messages
     .filter((m) => m.content.trim())
     .slice(-30)
     .map((m) => ({ role: m.role, content: m.content.slice(0, 20_000) }));

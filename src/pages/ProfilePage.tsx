@@ -48,11 +48,11 @@ export function ProfilePage() {
       <div className="card mt-4 grid gap-4 p-6 sm:grid-cols-2">
         <div>
           <label className="label mb-1.5 block" htmlFor="pname">Display name</label>
-          <input id="pname" className="input" value={profile.name} onChange={(e) => set({ profile: { ...profile, name: e.target.value } })} />
+          <input id="pname" className="input" maxLength={100} value={profile.name} onChange={(e) => set({ profile: { ...profile, name: e.target.value } })} />
         </div>
         <div>
           <label className="label mb-1.5 block" htmlFor="pemail">Email</label>
-          <input id="pemail" className="input" type="email" value={profile.email} onChange={(e) => set({ profile: { ...profile, email: e.target.value } })} />
+          <input id="pemail" className="input" type="email" maxLength={254} value={profile.email} onChange={(e) => set({ profile: { ...profile, email: e.target.value } })} />
         </div>
         <div className="sm:col-span-2">
           <div className="label mb-2">Risk profile</div>

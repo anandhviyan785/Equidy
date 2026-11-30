@@ -10,6 +10,7 @@ import { clerkEnabled, deleteClerkUser, verifyClerkUser } from "./clerk.js";
 import { sendWelcomeEmail } from "./email.js";
 import { reportError } from "./monitoring.js";
 import { asyncHandler } from "./async.js";
+import { accountBody, parseBody, tokenBody } from "./schemas.js";
 import { isSessionRevoked, markUserDeleted, revokeSessionsBefore } from "./tombstones.js";
 
 // Sign-in: email + password accounts (stored in Postgres, see accounts.ts) and OAuth with
@@ -236,7 +237,8 @@ function accountRoute(action: "signup" | "signin") {
   return async (req: Request, res: Response) => {
     try {
       await rateLimit(`${action}:${req.ip}`);
-      const body = (req.body ?? {}) as { name?: string; email?: string; password?: string };
+      const body = parseBody(accountBody, req.body);
+      if (!body) throw new AccountError("Enter a valid email address and password.");
       const acct = action === "signup" ? await createAccount(body) : await verifyAccount(body);
       const user = emailSessionUser(acct);
       startSession(res, user);
@@ -300,8 +302,8 @@ authRouter.post("/clerk", express.json(), async (req, res) => {
   } catch (err) {
     return void res.status(429).json({ error: (err as Error).message });
   }
-  const token = (req.body as { token?: unknown } | undefined)?.token;
-  if (typeof token !== "string" || !token) return void res.status(400).json({ error: "Sign-in failed. Please try again." });
+  const token = parseBody(tokenBody, req.body)?.token;
+  if (!token) return void res.status(400).json({ error: "Sign-in failed. Please try again." });
   try {
     const { user, isNew } = await verifyClerkUser(token);
     startSession(res, user);
@@ -319,8 +321,16 @@ authRouter.post("/clerk", express.json(), async (req, res) => {
   }
 });
 
+const DELETE_REQUESTS_PER_IP = 5;
+const OAUTH_STARTS_PER_IP = 30;
+
 // Account deletion (required by the App Store and Google Play for apps with sign-up).
 authRouter.post("/delete", asyncHandler(async (req, res) => {
+  try {
+    await rateLimit(`delete:${req.ip}`, DELETE_REQUESTS_PER_IP);
+  } catch (err) {
+    return void res.status(429).json({ error: (err as Error).message });
+  }
   // Strict: deletion is irreversible, so refuse if revocation can't be checked.
   let user: SessionUser | null;
   try {
@@ -348,7 +358,12 @@ authRouter.post("/delete", asyncHandler(async (req, res) => {
 
 // ---------------- OAuth ----------------
 
-authRouter.get("/:provider/start", (req, res) => {
+authRouter.get("/:provider/start", asyncHandler(async (req, res) => {
+  try {
+    await rateLimit(`oauth-start:${req.ip}`, OAUTH_STARTS_PER_IP);
+  } catch (err) {
+    return fail(res, (err as Error).message);
+  }
   const p = req.params.provider as ProviderId;
   const state = generateState();
   const verifier = generateCodeVerifier();
@@ -365,7 +380,7 @@ authRouter.get("/:provider/start", (req, res) => {
   setCookie(res, `oauth_${p}_state`, state, { maxAge: 600, sameSite });
   setCookie(res, `oauth_${p}_verifier`, verifier, { maxAge: 600, sameSite });
   res.redirect(url.toString());
-});
+}));
 
 async function handleCallback(req: Request, res: Response) {
   const p = req.params.provider as ProviderId;
