@@ -12,14 +12,17 @@ const message = z.object({
   content: z.string().max(MAX_MESSAGE_CHARS),
 });
 
+// The client sends the whole history; keep only the newest messages instead of rejecting long chats.
+const messageList = z.array(message).min(1).transform((m) => m.slice(-MAX_MESSAGES));
+
 export const chatBody = z.object({
-  messages: z.array(message).min(1).max(MAX_MESSAGES),
+  messages: messageList,
   context: z.string().max(MAX_CONTEXT_CHARS).optional(),
   symbols: z.array(z.string().max(15)).max(MAX_SYMBOLS).optional(),
 });
 
 export const titleBody = z.object({
-  messages: z.array(message).min(1).max(MAX_MESSAGES),
+  messages: messageList,
 });
 
 export const accountBody = z.object({

@@ -48,6 +48,9 @@ describe("request schemas", () => {
     expect(parseBody(chatBody, { messages: [{ role: "user", content: "hi" }], context: "x", symbols: ["AAPL"] })).not.toBeNull();
     expect(parseBody(chatBody, { messages: [{ role: "system", content: "hi" }] })).toBeNull();
     expect(parseBody(chatBody, { messages: [] })).toBeNull();
+    const long = Array.from({ length: 600 }, (_, i) => ({ role: "user" as const, content: String(i) }));
+    expect(parseBody(chatBody, { messages: long })?.messages).toHaveLength(500);
+    expect(parseBody(chatBody, { messages: long })?.messages.at(-1)?.content).toBe("599");
     expect(parseBody(chatBody, { messages: [{ role: "user", content: "x".repeat(100_001) }] })).toBeNull();
     expect(parseBody(chatBody, "nope")).toBeNull();
   });
