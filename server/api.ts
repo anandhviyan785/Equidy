@@ -37,7 +37,10 @@ export function throttle(name: string, max: number, windowMs = 60_000) {
     try {
       await rateLimit(`${name}:${readSession(req)?.id ?? req.ip}`, max, windowMs);
     } catch (err) {
-      return void res.status(429).json({ error: (err as Error).message });
+      if (err instanceof AccountError && err.status === 429) return void res.status(429).json({ error: err.message });
+      console.error(`[equidy] throttle ${name} failed:`, err);
+      await reportError(err, `throttle:${name}`);
+      return void res.status(500).json({ error: "Something went wrong on our side. Please try again." });
     }
     next();
   };
