@@ -76,6 +76,21 @@ describe("search quota fallback", () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).tools).toBeUndefined();
   });
 
+  it("answers in one piece from the non-streaming endpoint when streaming keeps failing", async () => {
+    const unavailable = () => new Response(JSON.stringify({ error: { code: 503, message: "overloaded", status: "UNAVAILABLE" } }), { status: 503 });
+    fetchMock
+      .mockResolvedValueOnce(unavailable())
+      .mockResolvedValueOnce(unavailable())
+      .mockResolvedValueOnce(new Response(JSON.stringify(grounded("One-shot answer.", [], "STOP")), { status: 200 }));
+    let text = "";
+    const finish = await streamGenerateWithSearch(req, (d) => (text += d));
+    expect(text).toBe("One-shot answer.");
+    expect(finish).toBe("completed");
+    const [url, init] = fetchMock.mock.calls[2];
+    expect(url).toMatch(/:generateContent$/);
+    expect(JSON.parse(init.body).generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
+  });
+
   it("does not retry on request errors", async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 400, message: "bad", status: "INVALID_ARGUMENT" } }), { status: 400 }));
     await expect(streamGenerateWithSearch(req, () => {})).rejects.toThrow();

@@ -228,7 +228,17 @@ export async function streamGenerateWithSearch(req: GenerateRequest, onDelta: (t
   } catch (err) {
     if (streamed || !isSearchFailure(err) || req.signal?.aborted) throw err;
     console.warn(`[equidy] search-grounded request failed (${(err as GeminiError).status ?? "?"}); answering without search`);
-    return streamGenerate({ ...req, webSearch: false, instructions: req.instructions + SEARCH_UNAVAILABLE_NOTE }, onDelta);
+  }
+  const plain: GenerateRequest = { ...req, webSearch: false, instructions: req.instructions + SEARCH_UNAVAILABLE_NOTE };
+  try {
+    return await streamGenerate(plain, track);
+  } catch (err) {
+    if (streamed || !isSearchFailure(err) || req.signal?.aborted) throw err;
+    // Last resort: the one-shot endpoint with light thinking, which has stayed up when streaming returns 503.
+    console.warn(`[equidy] streaming failed (${(err as GeminiError).status ?? "?"}); answering in one piece`);
+    const { text, finish } = await generate({ ...plain, thinking: "low" });
+    if (text) onDelta(text);
+    return finish;
   }
 }
 
