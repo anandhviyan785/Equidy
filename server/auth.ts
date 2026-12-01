@@ -384,6 +384,8 @@ authRouter.get("/:provider/start", asyncHandler(async (req, res) => {
 
 async function handleCallback(req: Request, res: Response) {
   const p = req.params.provider as ProviderId;
+  // The provider name is interpolated into cookie names below, so reject anything unexpected first.
+  if (!["google", "microsoft", "apple"].includes(p)) return fail(res, "Unknown sign-in provider.");
   const params = { ...req.query, ...(req.body ?? {}) } as Record<string, string | undefined>;
   const cookies = parseCookies(req);
   const expectedState = cookies[`oauth_${p}_state`];
