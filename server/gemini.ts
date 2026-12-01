@@ -208,13 +208,17 @@ export async function streamGenerate(req: GenerateRequest, onDelta: (text: strin
   return finish;
 }
 
-const SEARCH_UNAVAILABLE_NOTE = `\n\nLIVE SEARCH STATUS\nLive web search is unavailable for this message (usage limit reached). Answer from the PLATFORM CONTEXT, especially the LATEST NEWS section, which was fetched live seconds ago and overrides what you remember. If the news there doesn't cover the question, say you couldn't confirm the very latest developments, and never state that something has not happened.`;
+const SEARCH_UNAVAILABLE_NOTE = `\n\nLIVE SEARCH STATUS\nLive web search is unavailable for this message. Answer from the PLATFORM CONTEXT, especially the LATEST NEWS section, which was fetched live seconds ago and overrides what you remember. If the news there doesn't cover the question, say you couldn't confirm the very latest developments, and never state that something has not happened.`;
 
-const isQuotaError = (err: unknown) => err instanceof GeminiError && (err.status === 429 || err.code === "RESOURCE_EXHAUSTED");
+const SERVER_ERROR_MIN = 500;
+
+/** Errors where the same request without search may still succeed: quota (429) and provider-side failures (5xx). */
+const isSearchFailure = (err: unknown) =>
+  err instanceof GeminiError && (err.status === 429 || err.code === "RESOURCE_EXHAUSTED" || (err.status ?? 0) >= SERVER_ERROR_MIN);
 
 /**
- * Streams with Google Search grounding; if the search allowance is used up, retries once without it
- * so chat keeps working. The retry only happens when nothing has been streamed yet.
+ * Streams with Google Search grounding; if search is refused (quota used up or provider error),
+ * retries once without it so chat keeps working. The retry only happens when nothing has been streamed yet.
  */
 export async function streamGenerateWithSearch(req: GenerateRequest, onDelta: (text: string) => void): Promise<FinishReason> {
   let streamed = false;
@@ -222,8 +226,8 @@ export async function streamGenerateWithSearch(req: GenerateRequest, onDelta: (t
   try {
     return await streamGenerate({ ...req, webSearch: true }, track);
   } catch (err) {
-    if (streamed || !isQuotaError(err) || req.signal?.aborted) throw err;
-    console.warn("[equidy] web search quota reached; answering without search");
+    if (streamed || !isSearchFailure(err) || req.signal?.aborted) throw err;
+    console.warn(`[equidy] search-grounded request failed (${(err as GeminiError).status ?? "?"}); answering without search`);
     return streamGenerate({ ...req, webSearch: false, instructions: req.instructions + SEARCH_UNAVAILABLE_NOTE }, onDelta);
   }
 }

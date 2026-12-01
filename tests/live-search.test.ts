@@ -66,7 +66,17 @@ describe("search quota fallback", () => {
     expect(second.systemInstruction.parts[0].text).toMatch(/search is unavailable/i);
   });
 
-  it("does not retry on other errors", async () => {
+  it("also retries without search when search requests fail with a server error", async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 503, message: "overloaded", status: "UNAVAILABLE" } }), { status: 503 }))
+      .mockResolvedValueOnce(new Response(sse([grounded("Still answered.", [], "STOP")]), { status: 200 }));
+    let text = "";
+    await streamGenerateWithSearch(req, (d) => (text += d));
+    expect(text).toBe("Still answered.");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).tools).toBeUndefined();
+  });
+
+  it("does not retry on request errors", async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 400, message: "bad", status: "INVALID_ARGUMENT" } }), { status: 400 }));
     await expect(streamGenerateWithSearch(req, () => {})).rejects.toThrow();
     expect(fetchMock).toHaveBeenCalledTimes(1);
