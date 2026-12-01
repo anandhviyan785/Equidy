@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowUp, Square, Mic, Copy, Check, RotateCcw, Apple, Percent, PieChart, Scale, Activity, ShieldAlert, Cpu, WifiOff } from "lucide-react";
+import { ArrowUp, Square, Mic, Copy, Check, RotateCcw, Apple, Percent, PieChart, Scale, Activity, ShieldAlert, WifiOff } from "lucide-react";
 import { useChats, type ChatMessage } from "@/store";
 import { regenerate, send, startConversation, stop, useRuns } from "@/lib/chatRunner";
 import { aiStatus, type AIStatus } from "@/lib/ai";
@@ -163,10 +163,9 @@ export function ChatPage() {
 }
 
 function StatusBadge({ status }: { status: AIStatus | null }) {
-  if (!status) return null;
-  return status.ai ? (
-    <span className="chip"><Cpu className="h-3 w-3 text-accent" /> AI assistant</span>
-  ) : (
+  // Only flag the unusual case; normal AI mode needs no label in the top bar.
+  if (!status || status.ai) return null;
+  return (
     <span className="chip" title="The AI service is currently unavailable">
       <WifiOff className="h-3 w-3" /> Offline engine
     </span>

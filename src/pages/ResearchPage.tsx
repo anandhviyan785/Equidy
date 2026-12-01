@@ -119,10 +119,11 @@ function Field({ label, value, onChange, suffix, step = 1 }: { label: string; va
 }
 
 function CompoundCalculator({ onAsk }: { onAsk: (q: string) => void }) {
-  const [principal, setPrincipal] = useState(10000);
-  const [monthly, setMonthly] = useState(500);
-  const [rate, setRate] = useState(7);
-  const [years, setYears] = useState(30);
+  // Every field starts at 0 so the user enters their own numbers.
+  const [principal, setPrincipal] = useState(0);
+  const [monthly, setMonthly] = useState(0);
+  const [rate, setRate] = useState(0);
+  const [years, setYears] = useState(0);
   const rows = useMemo(() => compound(principal, monthly, rate / 100, Math.min(60, Math.max(1, years))), [principal, monthly, rate, years]);
   const last = rows[rows.length - 1];
 
@@ -142,7 +143,7 @@ function CompoundCalculator({ onAsk }: { onAsk: (q: string) => void }) {
         <div className="grid grid-cols-3 gap-3">
           <Stat label="Final balance" value={money(last.balance, { compact: true })} />
           <Stat label="Contributed" value={money(last.contributed, { compact: true })} />
-          <Stat label="Growth" value={<span className="text-up">{money(last.interest, { compact: true })}</span>} sub={`${pct(last.interest / last.balance, 0, false)} of balance`} />
+          <Stat label="Growth" value={<span className="text-up">{money(last.interest, { compact: true })}</span>} sub={last.balance > 0 ? `${pct(last.interest / last.balance, 0, false)} of balance` : "Enter your numbers"} />
         </div>
         <div className="card p-5">
           <div className="mb-3 flex items-center justify-between">
