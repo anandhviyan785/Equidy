@@ -208,7 +208,7 @@ export async function streamGenerate(req: GenerateRequest, onDelta: (text: strin
   return finish;
 }
 
-const SEARCH_UNAVAILABLE_NOTE = `\n\nLIVE SEARCH STATUS\nLive web search is unavailable for this message (usage limit reached). Answer from the PLATFORM CONTEXT and headlines provided. For anything that may have changed recently, say clearly that you could not check the latest news just now, and never state that something has not happened.`;
+const SEARCH_UNAVAILABLE_NOTE = `\n\nLIVE SEARCH STATUS\nLive web search is unavailable for this message (usage limit reached). Answer from the PLATFORM CONTEXT, especially the LATEST NEWS section, which was fetched live seconds ago and overrides what you remember. If the news there doesn't cover the question, say you couldn't confirm the very latest developments, and never state that something has not happened.`;
 
 const isQuotaError = (err: unknown) => err instanceof GeminiError && (err.status === 429 || err.code === "RESOURCE_EXHAUSTED");
 

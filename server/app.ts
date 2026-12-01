@@ -8,6 +8,7 @@ import { reportError } from "./monitoring.js";
 import { relevantHeadlines, sanitizeHeadline } from "./vector.js";
 import { asyncHandler } from "./async.js";
 import { FRESHNESS_RULES, currentTimeNote } from "./freshness.js";
+import { latestNewsContext } from "./newsSearch.js";
 import { rejectCrossSite, securityHeaders } from "./security.js";
 import { envStatus } from "./config.js";
 import { chatBody, parseBody, titleBody } from "./schemas.js";
@@ -162,12 +163,12 @@ app.use(async (err: Error & { status?: number }, req: Request, res: Response, ne
   res.status(status).json({ error: status >= 500 ? "Something went wrong on our side. Please try again." : "That request couldn't be processed." });
 });
 
-/** Finnhub intelligence for the companies the user mentioned, plus today's market headlines. */
+/** Live news for the question, Finnhub intelligence for the companies mentioned, and today's market headlines. */
 async function intelContext(raw: unknown, question: string): Promise<string> {
   const symbols = (Array.isArray(raw) ? raw : []).map((s) => String(s).toUpperCase()).filter(isSymbol).slice(0, 3);
   try {
-    const [news, ...companies] = await Promise.all([getMarketNews(), ...symbols.map((s) => getCompanyIntel(s))]);
-    const parts: string[] = [];
+    const [latest, news, ...companies] = await Promise.all([latestNewsContext(question, symbols), getMarketNews(), ...symbols.map((s) => getCompanyIntel(s))]);
+    const parts: string[] = latest ? [latest] : []; // first, so the freshest news is never cut by the length cap
     const found = companies.filter((c): c is NonNullable<typeof c> => !!c);
     if (found.length) parts.push(`FINNHUB INTELLIGENCE\n${found.map(intelToText).join("\n\n")}`);
     const relevant = news?.length ? await relevantHeadlines(question, news) : "";

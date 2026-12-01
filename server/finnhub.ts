@@ -12,7 +12,8 @@ const INTEL_TTL_MS = 3 * 3_600_000;
 const NEWS_TTL_MS = 30 * 60_000;
 const CRYPTO = new Set(["BTC", "ETH"]);
 
-async function fh<T>(path: string, params: Record<string, string>): Promise<T | null> {
+/** GET a Finnhub endpoint; null when there is no key or the call fails (already logged). */
+export async function fh<T>(path: string, params: Record<string, string>): Promise<T | null> {
   const k = key();
   if (!k) return null;
   try {
