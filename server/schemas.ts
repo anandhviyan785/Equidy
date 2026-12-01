@@ -13,7 +13,11 @@ const message = z.object({
 });
 
 // The client sends the whole history; keep only the newest messages instead of rejecting long chats.
-const messageList = z.array(message).min(1).transform((m) => m.slice(-MAX_MESSAGES));
+// Slice before validating so one old malformed message cannot make the whole chat unsendable.
+const messageList = z
+  .array(z.unknown())
+  .transform((m) => m.slice(-MAX_MESSAGES))
+  .pipe(z.array(message).min(1));
 
 export const chatBody = z.object({
   messages: messageList,
