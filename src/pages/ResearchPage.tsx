@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Calculator, Building2, GraduationCap, ArrowRight } from "lucide-react";
 import { SECURITIES } from "@/data/securities";
@@ -107,11 +107,12 @@ function Companies({ onAsk }: { onAsk: (q: string) => void }) {
 }
 
 function Field({ label, value, onChange, suffix, step = 1 }: { label: string; value: number; onChange: (v: number) => void; suffix?: string; step?: number }) {
+  const id = useId();
   return (
     <div>
-      <label className="label mb-1.5 block">{label}</label>
+      <label className="label mb-1.5 block" htmlFor={id}>{label}</label>
       <div className="relative">
-        <input type="number" step={step} min={0} className="input num pr-12" value={value} onChange={(e) => onChange(Math.max(0, Number(e.target.value)))} />
+        <input id={id} type="number" step={step} min={0} className="input num pr-12" value={value} onChange={(e) => onChange(Math.max(0, Number(e.target.value)))} />
         {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">{suffix}</span>}
       </div>
     </div>
