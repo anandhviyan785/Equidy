@@ -55,10 +55,10 @@ export function ProfilePage() {
           <input id="pemail" className="input" type="email" maxLength={254} value={profile.email} onChange={(e) => set({ profile: { ...profile, email: e.target.value } })} />
         </div>
         <div className="sm:col-span-2">
-          <div className="label mb-2">Risk profile</div>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="label mb-2" id="risk-profile-label">Risk profile</div>
+          <div className="grid gap-2 sm:grid-cols-3" role="group" aria-labelledby="risk-profile-label">
             {(["conservative", "moderate", "aggressive"] as const).map((r) => (
-              <button key={r} onClick={() => set({ riskProfile: r })} className={`card p-3 text-left text-sm capitalize transition-colors ${riskProfile === r ? "border-accent/60 bg-accent/5" : "hover:bg-elevated"}`}>
+              <button key={r} type="button" aria-pressed={riskProfile === r} onClick={() => set({ riskProfile: r })} className={`card p-3 text-left text-sm capitalize transition-colors ${riskProfile === r ? "border-accent/60 bg-accent/5" : "hover:bg-elevated"}`}>
                 <div className="font-medium">{r}</div>
                 <div className="mt-0.5 text-xs normal-case text-muted">{{ conservative: "Capital preservation, ~40% bonds", moderate: "Balanced growth, ~20% bonds", aggressive: "Max growth, high volatility" }[r]}</div>
               </button>
