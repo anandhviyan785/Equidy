@@ -85,7 +85,7 @@ export function ProfilePage() {
                     await deleteAccount();
                     navigate("/login", { replace: true });
                   } catch (err) {
-                    setDeleteError((err as Error).message);
+                    setDeleteError(err instanceof Error ? err.message : "Couldn't delete your account. Please try again.");
                     setDeleting(false);
                   }
                 }}
