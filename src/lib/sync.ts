@@ -84,7 +84,11 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
 
   let remote: UserData | null = null;
   try {
-    remote = (await api<{ data: UserData | null }>("/api/data")).data;
+    const res = await api<{ data?: UserData | null }>("/api/data");
+    // A 200 without a `data` key (proxy/CDN page, truncated body) must not read as "no cloud data":
+    // that would make us push local state over the user's cloud copy.
+    if (!res || !("data" in res)) throw new Error("Unexpected response from /api/data");
+    remote = res.data ?? null;
   } catch (err) {
     console.warn("[equidy] cloud sync: initial fetch failed:", err);
     setState("error");
