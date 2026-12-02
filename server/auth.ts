@@ -233,12 +233,16 @@ function startSession(res: Response, user: SessionUser) {
   setCookie(res, SESSION_COOKIE, encodeSession(user), { maxAge: SESSION_DAYS * 86_400 });
 }
 
+const SIGNIN_ATTEMPTS_PER_ACCOUNT = 20;
+
 function accountRoute(action: "signup" | "signin") {
   return async (req: Request, res: Response) => {
     try {
       await rateLimit(`${action}:${req.ip}`);
       const body = parseBody(accountBody, req.body);
       if (!body) throw new AccountError("Enter a valid email address and password.");
+      // Per-account cap on top of the per-IP one, so many IPs can't guess one account's password.
+      if (action === "signin") await rateLimit(`signin-acct:${normalizeEmail(body.email)}`, SIGNIN_ATTEMPTS_PER_ACCOUNT);
       const acct = action === "signup" ? await createAccount(body) : await verifyAccount(body);
       const user = emailSessionUser(acct);
       startSession(res, user);
