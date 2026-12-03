@@ -120,6 +120,7 @@ function Field({ label, value, onChange, suffix, step = 1 }: { label: string; va
   );
 }
 
+const MAX_YEARS = 60;
 const toAmount = (text: string) => Math.max(0, Number(text) || 0);
 
 function CompoundCalculator({ onAsk }: { onAsk: (q: string) => void }) {
@@ -128,9 +129,12 @@ function CompoundCalculator({ onAsk }: { onAsk: (q: string) => void }) {
   const [monthlyText, setMonthly] = useState("");
   const [rateText, setRate] = useState("");
   const [yearsText, setYears] = useState("");
-  const [principal, monthly, rate, years] = [principalText, monthlyText, rateText, yearsText].map(toAmount);
-  const rows = useMemo(() => compound(principal, monthly, rate / 100, Math.min(60, Math.max(1, years))), [principal, monthly, rate, years]);
-  const last = rows[rows.length - 1];
+  const [principal, monthly, rate, enteredYears] = [principalText, monthlyText, rateText, yearsText].map(toAmount);
+  // Whole years only, capped; 0 means "not entered yet" and shows no growth rather than a 1-year result.
+  const years = Math.min(MAX_YEARS, Math.floor(enteredYears));
+  const rows = useMemo(() => compound(principal, monthly, rate / 100, years), [principal, monthly, rate, years]);
+  const ready = years > 0 && (principal > 0 || monthly > 0);
+  const last = rows[rows.length - 1] ?? { year: 0, balance: principal, contributed: principal, interest: 0 };
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
@@ -139,8 +143,8 @@ function CompoundCalculator({ onAsk }: { onAsk: (q: string) => void }) {
         <Field label="Initial investment" value={principalText} onChange={setPrincipal} suffix="USD" step={1000} />
         <Field label="Monthly contribution" value={monthlyText} onChange={setMonthly} suffix="USD" step={50} />
         <Field label="Annual return" value={rateText} onChange={setRate} suffix="%" step={0.5} />
-        <Field label="Years" value={yearsText} onChange={setYears} suffix="yrs" />
-        <button className="btn-outline w-full" onClick={() => onAsk(`If I invest $${principal} plus $${monthly} per month at ${rate}% for ${years} years, how does compound interest grow it?`)}>
+        <Field label={`Years (up to ${MAX_YEARS})`} value={yearsText} onChange={setYears} suffix="yrs" />
+        <button className="btn-outline w-full disabled:opacity-50" disabled={!ready} onClick={() => onAsk(`If I invest $${principal} plus $${monthly} per month at ${rate}% for ${years} years, how does compound interest grow it?`)}>
           Explain this scenario
         </button>
       </div>
@@ -148,7 +152,7 @@ function CompoundCalculator({ onAsk }: { onAsk: (q: string) => void }) {
         <div className="grid grid-cols-3 gap-3">
           <Stat label="Final balance" value={money(last.balance, { compact: true })} />
           <Stat label="Contributed" value={money(last.contributed, { compact: true })} />
-          <Stat label="Growth" value={<span className="text-up">{money(last.interest, { compact: true })}</span>} sub={last.balance > 0 ? `${pct(last.interest / last.balance, 0, false)} of balance` : "Enter your numbers"} />
+          <Stat label="Growth" value={<span className="text-up">{money(last.interest, { compact: true })}</span>} sub={ready ? `${pct(last.interest / last.balance, 0, false)} of balance` : "Enter your numbers"} />
         </div>
         <div className="card p-5">
           <div className="mb-3 flex items-center justify-between">
