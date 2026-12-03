@@ -65,23 +65,12 @@ function apply(d: UserData) {
 
 export type SyncState = "off" | "syncing" | "synced" | "error";
 let state: SyncState = "off";
-let errorMessage = "";
 const listeners = new Set<(s: SyncState) => void>();
 const setState = (s: SyncState) => {
   state = s;
-  if (s === "synced" || s === "off") errorMessage = "";
   listeners.forEach((l) => l(s));
 };
-const SYNC_FAILED = "Your latest changes aren't saved to your account yet. Equidy will keep trying.";
-const fail = (err: unknown) => {
-  // The server explains actionable cases (too much data, signed out); show that to the user.
-  const status = (err as { status?: number }).status ?? 0;
-  errorMessage = status >= 400 && status < 500 && err instanceof Error ? `Not saved to your account: ${err.message}` : SYNC_FAILED;
-  setState("error");
-};
 export const syncState = () => state;
-/** Why the last sync failed, or "" once a later one succeeds. Stays set while a retry is running. */
-export const syncError = () => errorMessage;
 export function onSyncState(fn: (s: SyncState) => void) {
   listeners.add(fn);
   return () => void listeners.delete(fn);
@@ -160,7 +149,7 @@ export function startSync(user: AuthUser): () => void {
     } catch (err) {
       console.warn("[equidy] cloud sync: push failed:", err);
       if (stopped) return;
-      fail(err);
+      setState("error");
       scheduleRetry(push);
     }
   };
@@ -209,7 +198,7 @@ export function startSync(user: AuthUser): () => void {
     } catch (err) {
       console.warn("[equidy] cloud sync: initial fetch failed:", err);
       if (stopped) return;
-      fail(err);
+      setState("error");
       scheduleRetry(load);
     } finally {
       loading = false;

@@ -4,7 +4,7 @@ const apiMock = vi.fn();
 vi.mock("../src/lib/api", () => ({ api: (...args: unknown[]) => apiMock(...args) }));
 vi.mock("../src/lib/live", () => ({ services: async () => ({ sync: true }) }));
 
-import { startSync, syncError } from "../src/lib/sync";
+import { startSync } from "../src/lib/sync";
 import { mergeById, mergeList } from "../src/lib/syncMerge";
 import { useChats, usePortfolio, useSettings, type Conversation } from "../src/store";
 
@@ -78,21 +78,6 @@ describe("cloud sync", () => {
     useChats.getState().clearAll();
     stop();
     expect(puts()).toEqual([]);
-  });
-});
-
-describe("sync errors", () => {
-  it("exposes the server's reason until a later save succeeds", async () => {
-    const tooBig = Object.assign(new Error("Your saved data is too large to sync."), { status: 413 });
-    apiMock.mockResolvedValueOnce(cloud([chat("old")], 2000)).mockRejectedValueOnce(tooBig).mockResolvedValue({ ok: true });
-    const stop = startSync(user);
-    await vi.advanceTimersByTimeAsync(0);
-    useChats.setState({ conversations: [chat("new")] });
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(syncError()).toContain("too large");
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(syncError()).toBe("");
-    stop();
   });
 });
 
