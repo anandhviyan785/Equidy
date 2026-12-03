@@ -234,6 +234,14 @@ function startSession(res: Response, user: SessionUser) {
 }
 
 const SIGNIN_ATTEMPTS_PER_ACCOUNT = 20;
+const DEVICE_COOKIE = "equidy_device";
+const DEVICE_DAYS = 365;
+
+// Remembers that this browser has signed in to an account before. It grants nothing on its own;
+// it only moves that browser to a separate rate-limit bucket, so strangers can't lock the owner out.
+const deviceToken = (email: string) => sign(`device:${normalizeEmail(email)}`);
+const isKnownDevice = (req: Request, email: string) => !!SECRET && parseCookies(req)[DEVICE_COOKIE] === deviceToken(email);
+const rememberDevice = (res: Response, email: string) => setCookie(res, DEVICE_COOKIE, deviceToken(email), { maxAge: DEVICE_DAYS * 86_400 });
 
 function accountRoute(action: "signup" | "signin") {
   return async (req: Request, res: Response) => {
@@ -242,10 +250,14 @@ function accountRoute(action: "signup" | "signin") {
       const body = parseBody(accountBody, req.body);
       if (!body) throw new AccountError("Enter a valid email address and password.");
       // Per-account cap on top of the per-IP one, so many IPs can't guess one account's password.
-      if (action === "signin") await rateLimit(`signin-acct:${normalizeEmail(body.email)}`, SIGNIN_ATTEMPTS_PER_ACCOUNT);
+      if (action === "signin") {
+        const bucket = isKnownDevice(req, body.email) ? "signin-device" : "signin-acct";
+        await rateLimit(`${bucket}:${normalizeEmail(body.email)}`, SIGNIN_ATTEMPTS_PER_ACCOUNT);
+      }
       const acct = action === "signup" ? await createAccount(body) : await verifyAccount(body);
       const user = emailSessionUser(acct);
       startSession(res, user);
+      rememberDevice(res, acct.email);
       // No welcome email here: the address is unverified and the name is user-chosen text.
       res.json({ user });
     } catch (err) {
@@ -290,8 +302,10 @@ authRouter.post("/reset", express.json(), async (req, res) => {
   try {
     await rateLimit(`reset:${req.ip}`);
     const body = (req.body ?? {}) as { token?: unknown; password?: unknown };
-    const user = emailSessionUser(await resetPassword(body.token, body.password));
+    const acct = await resetPassword(body.token, body.password);
+    const user = emailSessionUser(acct);
     startSession(res, user);
+    rememberDevice(res, acct.email);
     res.json({ user });
   } catch (err) {
     await sendAccountError(res, err, "POST /api/auth/reset");

@@ -88,3 +88,18 @@ describe("account deletion", () => {
     expect((await post("/api/auth/signin", { email: "del@example.com", password: "password123" })).status).toBe(401);
   });
 });
+
+describe("per-account sign-in limit", () => {
+  const signin = (password: string, ip: string, cookie = "") =>
+    fetch(base + "/api/auth/signin", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip, cookie }, body: JSON.stringify({ email: "owner@example.com", password }) });
+
+  it("blocks strangers guessing from many addresses without locking out the owner's own browser", async () => {
+    const res = await post("/api/auth/signup", { name: "Owner", email: "owner@example.com", password: "password123" });
+    const device = res.headers.getSetCookie().find((c) => c.startsWith("equidy_device="))!.split(";")[0];
+    expect(device).toBeTruthy();
+    for (let i = 0; i < 20; i++) await signin("wrong password", `10.0.0.${i}`);
+    expect((await signin("password123", "10.0.1.1")).status).toBe(429);
+    expect((await signin("password123", "10.0.1.2", "equidy_device=forged")).status).toBe(429);
+    expect((await signin("password123", "10.0.1.3", device)).status).toBe(200);
+  });
+});
