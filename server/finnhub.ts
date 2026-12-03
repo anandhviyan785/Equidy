@@ -60,15 +60,28 @@ export const METRIC_LABELS = METRIC_KEYS;
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
+const MAX_URL_LENGTH = 500;
+
+/** A normalised http(s) link, or "" (URL parsing strips newlines, so a link can't add lines to a prompt). */
+function safeNewsUrl(raw: unknown): string {
+  if (typeof raw !== "string" || /\s/.test(raw) || !/^https?:\/\//.test(raw)) return "";
+  try {
+    const { href } = new URL(raw);
+    return href.length <= MAX_URL_LENGTH ? href : "";
+  } catch {
+    return "";
+  }
+}
+
 export function parseNews(raw: unknown, limit: number): NewsItem[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter((n) => n && typeof n.headline === "string" && n.headline && typeof n.url === "string" && /^https?:\/\//.test(n.url))
+    .filter((n) => n && typeof n.headline === "string" && n.headline && safeNewsUrl(n.url))
     .slice(0, limit)
     .map((n) => ({
       headline: String(n.headline).slice(0, 300),
       source: String(n.source ?? ""),
-      url: String(n.url),
+      url: safeNewsUrl(n.url),
       datetime: Number(n.datetime) * 1000 || 0,
       summary: String(n.summary ?? "").slice(0, 500),
     }));
