@@ -138,6 +138,7 @@ export function ChatPage() {
             stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
           }}
         >
+          <ReplyAnnouncer streaming={!!streamingId} failed={!!lastAssistant?.error} />
           {/* Bottom padding keeps the last message clear of the floating message box. */}
           <div className="mx-auto w-full max-w-3xl space-y-7 px-4 pb-44 pt-8">
             {conv.messages.map((m) => (
@@ -161,6 +162,18 @@ export function ChatPage() {
       </div>
     </div>
   );
+}
+
+/** Tells screen reader users when a reply starts and ends, without reading every streamed word. */
+function ReplyAnnouncer({ streaming, failed }: { streaming: boolean; failed: boolean }) {
+  const [message, setMessage] = useState("");
+  const wasStreaming = useRef(false);
+  useEffect(() => {
+    if (streaming) setMessage("Equidy is replying…");
+    else if (wasStreaming.current) setMessage(failed ? "The reply failed." : "Reply ready.");
+    wasStreaming.current = streaming;
+  }, [streaming, failed]);
+  return <p role="status" className="sr-only">{message}</p>;
 }
 
 function StatusBadge({ status }: { status: AIStatus | null }) {
