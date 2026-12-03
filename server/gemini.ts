@@ -209,7 +209,13 @@ export async function streamGenerate(req: GenerateRequest, onDelta: (text: strin
   return finish;
 }
 
-const SEARCH_UNAVAILABLE_NOTE = `\n\nLIVE SEARCH STATUS\nLive web search is unavailable for this message. Answer from the PLATFORM CONTEXT, especially the LATEST NEWS section, which was fetched live seconds ago and overrides what you remember. If the news there doesn't cover the question, say you couldn't confirm the very latest developments, and never state that something has not happened.`;
+/** Only claims fresh news when the prompt really contains some. */
+function searchUnavailableNote(instructions: string): string {
+  const source = instructions.includes("LATEST NEWS (live")
+    ? "Answer from the PLATFORM CONTEXT, especially the LATEST NEWS section, which was fetched live seconds ago and overrides what you remember. If the news there doesn't cover the question, say you couldn't confirm the very latest developments"
+    : "No live news was fetched for this message. Answer from the PLATFORM CONTEXT, say clearly that you could not check the latest news just now";
+  return `\n\nLIVE SEARCH STATUS\nLive web search is unavailable for this message, whatever earlier instructions say about searching. ${source}, and never state that something has not happened.`;
+}
 
 const SERVER_ERROR_MIN = 500;
 
@@ -230,7 +236,7 @@ export async function streamGenerateWithSearch(req: GenerateRequest, onDelta: (t
     if (streamed || !isSearchFailure(err) || req.signal?.aborted) throw err;
     console.warn(`[equidy] search-grounded request failed (${(err as GeminiError).status ?? "?"}); answering without search`);
   }
-  const plain: GenerateRequest = { ...req, webSearch: false, instructions: req.instructions + SEARCH_UNAVAILABLE_NOTE };
+  const plain: GenerateRequest = { ...req, webSearch: false, instructions: req.instructions + searchUnavailableNote(req.instructions) };
   try {
     return await streamGenerate(plain, track);
   } catch (err) {
