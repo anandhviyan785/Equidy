@@ -65,11 +65,23 @@ function apply(d: UserData) {
 export type SyncState = "off" | "syncing" | "synced" | "error";
 let state: SyncState = "off";
 const listeners = new Set<(s: SyncState) => void>();
-const setState = (s: SyncState) => {
+let errorMessage = "";
+const setState = (s: SyncState, message = "") => {
   state = s;
+  errorMessage = message;
   listeners.forEach((l) => l(s));
 };
 export const syncState = () => state;
+/** What to tell the user while sync is failing, otherwise "". */
+export const syncError = () => errorMessage;
+
+const LOAD_FAILED = "Couldn't load your saved data. Changes made now won't reach your account and may be lost. Reload to try again.";
+const SAVE_FAILED = "Your latest changes aren't saved to your account.";
+// The server explains actionable cases (too much data, signed out), so pass those on.
+const saveError = (err: unknown) => {
+  const status = (err as { status?: number }).status ?? 0;
+  return status >= 400 && status < 500 && err instanceof Error ? `${SAVE_FAILED} ${err.message}` : SAVE_FAILED;
+};
 export function onSyncState(fn: (s: SyncState) => void) {
   listeners.add(fn);
   return () => void listeners.delete(fn);
@@ -91,7 +103,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     remote = res.data ?? null;
   } catch (err) {
     console.warn("[equidy] cloud sync: initial fetch failed:", err);
-    setState("error");
+    setState("error", LOAD_FAILED);
     return noop;
   }
   if (isCancelled()) return noop;
@@ -109,7 +121,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
       setState("synced");
     } catch (err) {
       console.warn("[equidy] cloud sync: push failed:", err);
-      setState("error");
+      setState("error", saveError(err));
     }
   };
 
