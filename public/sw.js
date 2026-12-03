@@ -2,9 +2,9 @@
 // Pages always come from the network first, so users never see stale app code.
 // The API is never cached: chats, portfolios and account data stay live and private.
 
-const CACHE = "equidy-v1";
+const CACHE = "equidy-v2";
 const OFFLINE_URL = "/offline.html";
-const PRECACHE = [OFFLINE_URL, "/favicon-192.png"];
+const PRECACHE = [OFFLINE_URL, "/offline.js", "/favicon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -51,4 +51,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname.startsWith("/assets/")) event.respondWith(cacheFirst(request));
+  // The offline page's script must load without a connection.
+  else if (url.pathname === "/offline.js") event.respondWith(fetch(request).catch(() => caches.match(request)));
 });
