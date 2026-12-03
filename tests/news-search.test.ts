@@ -33,6 +33,18 @@ describe("newsTopics", () => {
     expect(newsTopics("thoughts on this stock", ["TSLA"])).toEqual(["TSLA"]);
   });
 
+  it("drops possessives, command words and contractions", () => {
+    expect(newsTopics("Analyze Apple's financial performance", [])).toEqual(["Apple"]);
+    expect(newsTopics("What’s Rivian’s outlook?", [])).toEqual(["Rivian"]);
+    expect(newsTopics("Compare Apple and Microsoft", [])).toEqual(["Apple", "Microsoft"]);
+  });
+
+  it("never treats finance shorthand as a ticker", async () => {
+    finnhub({ "/news": [] });
+    await latestNewsContext("Explain how an IPO works", []);
+    expect(fetchMock.mock.calls.map((c) => new URL(c[0]).pathname)).toEqual(["/api/v1/news"]);
+  });
+
   it("falls back to the main keywords of a lowercase question", () => {
     expect(newsTopics("is anthropic public yet", [])).toEqual(["anthropic", "public"]);
   });

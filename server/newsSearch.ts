@@ -24,16 +24,24 @@ const STOPWORDS = new Set(
     "me my no not now of on or our please should so tell than that the their them then there these they this to today " +
     "up us was we were what when where which who why will with would yes yet you your hi hello hey thanks thank ok okay " +
     "good great time buy sell invest investing stock stocks share shares market markets think thoughts about any some " +
-    "news latest still really much many more most also very well like want know need give make right new check")
+    "news latest still really much many more most also very well like want know need give make right new check " +
+    "analyze analyse explain compare review summarize summarise show find help list describe what's how's who's " +
+    "where's there's it's let's i've i'd can't don't isn't won't")
     .split(" "),
 );
 
+/** Capitalised finance shorthand that is a topic, never a company ticker. */
+const NOT_TICKERS = new Set("AI CEO CFO COO CPI ECB EPS ETF ETFS EU FED FOMC GDP IPO IRA NASDAQ NYSE ROI SEC UK US USA USD YTD".split(" "));
+
 const isStop = (w: string) => STOPWORDS.has(w.toLowerCase());
-const tokens = (text: string) => text.match(/[A-Za-z][A-Za-z0-9&'.-]*/g)?.map((w) => w.replace(/[.'-]+$/, "")) ?? [];
+const tokens = (text: string) =>
+  text.replace(/’/g, "'").match(/[A-Za-z][A-Za-z0-9&'.-]*/g)?.map((w) => w.replace(/[.'-]+$/, "")) ?? [];
+/** "Apple's" is about Apple; contractions such as "What's" are filtered as stopwords first. */
+const withoutPossessive = (w: string) => w.replace(/'s$/i, "");
 
 /** What to look up: tickers and capitalised names first, else the main keywords. Empty for small talk. */
 export function newsTopics(question: string, symbols: string[]): string[] {
-  const words = tokens(question);
+  const words = tokens(question).filter((w) => !isStop(w)).map(withoutPossessive);
   const names = words.filter((w) => /^[A-Z]/.test(w) && w.length >= MIN_NAME_LENGTH && !isStop(w));
   const named = [...new Set([...symbols, ...names])];
   if (named.length) return named.slice(0, MAX_TOPICS);
@@ -55,6 +63,7 @@ export function pickSymbol(term: string, raw: unknown): string | null {
 }
 
 async function resolveSymbol(term: string): Promise<string | null> {
+  if (NOT_TICKERS.has(term.toUpperCase())) return null;
   if (term === term.toUpperCase() && isSymbol(term)) return term;
   return cached(`symbol-for:${term.toLowerCase()}`, SYMBOL_TTL_MS, async () => pickSymbol(term, await fh("/search", { q: term, exchange: "US" })));
 }
