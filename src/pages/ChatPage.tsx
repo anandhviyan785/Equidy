@@ -138,7 +138,7 @@ export function ChatPage() {
             stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
           }}
         >
-          <ReplyAnnouncer streaming={!!streamingId} failed={!!lastAssistant?.error} />
+          <ReplyAnnouncer key={conv.id} streaming={!!streamingId} failed={!!lastAssistant?.error} />
           {/* Bottom padding keeps the last message clear of the floating message box. */}
           <div className="mx-auto w-full max-w-3xl space-y-7 px-4 pb-44 pt-8">
             {conv.messages.map((m) => (
