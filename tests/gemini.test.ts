@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { describeError, generate, GeminiError, sseEvents, streamGenerate, toContents } from "../server/gemini";
+import { describeError, generate, GeminiError, sseEvents, streamGenerate, streamGenerateWithSearch, toContents } from "../server/gemini";
 
 const req = { model: "gemini-test", instructions: "sys", input: [{ role: "user" as const, content: "hi" }], maxOutputTokens: 100 };
 
@@ -95,5 +95,15 @@ describe("sseEvents malformed frames", () => {
     const out: unknown[] = [];
     await expect((async () => { for await (const e of sseEvents(stream)) out.push(e); })()).rejects.toThrow(/malformed/);
     expect(out).toEqual([{ a: 1 }]);
+  });
+});
+
+describe("one-shot fallback", () => {
+  it("fails loudly instead of returning an empty reply", async () => {
+    const down = () => new Response("{}", { status: 503 });
+    fetchMock.mockResolvedValueOnce(down()).mockResolvedValueOnce(down()).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(streamGenerateWithSearch(req, () => {})).rejects.toThrow(/empty response/);
+    vi.restoreAllMocks();
   });
 });

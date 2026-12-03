@@ -144,6 +144,7 @@ function sourcesMarkdown(sources: WebSource[]): string {
 /** Single request; returns the output text. */
 export async function generate(req: GenerateRequest): Promise<{ text: string; finish: FinishReason }> {
   const r = (await (await post(req, false)).json()) as GenerateResponse;
+  if (r.error) throw new GeminiError(r.error.message ?? "The AI provider returned an error.", r.error.code, r.error.status);
   return { text: textOf(r), finish: finishReason(r) ?? "completed" };
 }
 
@@ -237,6 +238,8 @@ export async function streamGenerateWithSearch(req: GenerateRequest, onDelta: (t
     // Last resort: the one-shot endpoint with light thinking, which has stayed up when streaming returns 503.
     console.warn(`[equidy] streaming failed (${(err as GeminiError).status ?? "?"}); answering in one piece`);
     const { text, finish } = await generate({ ...plain, thinking: "low" });
+    // An empty "success" would leave the reply on "Analysing…" for ever, so report it as a failure.
+    if (!text && finish !== "refusal") throw new GeminiError("The AI provider returned an empty response.");
     if (text) onDelta(text);
     return finish;
   }
