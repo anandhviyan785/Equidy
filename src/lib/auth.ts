@@ -38,8 +38,9 @@ function signIn(user: AuthUser) {
   if (shouldAdoptLocalData(prevOwner, user, useSettings.getState().profile.email)) {
     usePortfolio.setState({ owner: user.id });
   } else {
-    if (prevOwner && prevOwner !== user.id) useChats.getState().clearAll();
+    // Claim first, so the previous account's sync sees the data is no longer its own and doesn't upload the reset.
     usePortfolio.getState().claim(user.id);
+    if (prevOwner && prevOwner !== user.id) useChats.getState().clearAll();
   }
   useAuth.getState().setUser(user);
   const s = useSettings.getState();
