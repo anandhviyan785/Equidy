@@ -5,7 +5,7 @@ import { useThemeSync } from "@/hooks";
 
 // Contact address shown in the policy. App Store and Google Play reviewers check that it works.
 export const PRIVACY_CONTACT = "privacy@equidy.website";
-const UPDATED = "22 November 2026";
+const UPDATED = "3 December 2026";
 
 export function PrivacyPage() {
   useThemeSync();
@@ -32,7 +32,7 @@ export function PrivacyPage() {
 
           <h2>How we use it</h2>
           <ul>
-            <li>To create and secure your account and keep you signed in, using a session cookie.</li>
+            <li>To create and secure your account and keep you signed in, using a session cookie, and a second cookie that recognises a browser you have signed in from.</li>
             <li>To answer your questions and personalise the assistant, for example by greeting you by name.</li>
             <li>To protect the service against abuse, such as repeated failed sign-ins.</li>
           </ul>
@@ -51,7 +51,7 @@ export function PrivacyPage() {
             <li><strong>Pinecone</strong>, which stores public news headlines used to find relevant news. Your questions are not stored there.</li>
             <li><strong>Anthropic</strong>, which provides the AI assistant (Claude), for the messages described above.</li>
             <li><strong>Google</strong>, which matches your questions with relevant news and is the backup AI provider (Gemini), as described above.</li>
-            <li><strong>Alpha Vantage and Finnhub</strong>, which supply market data. We request prices and news by ticker symbol only; no personal information is sent to them.</li>
+            <li><strong>Alpha Vantage and Finnhub</strong>, which supply market data. We request prices and news by ticker symbol. So the assistant can find current news, capitalised words in your latest question that may be company names are also sent to Finnhub to look up their ticker symbol. We do not send them your account details, portfolio or the rest of your message.</li>
             <li><strong>Google, Microsoft or Apple</strong>, only if you choose to sign in with them.</li>
           </ul>
 

@@ -39,6 +39,12 @@ describe("newsTopics", () => {
     expect(newsTopics("Compare Apple and Microsoft", [])).toEqual(["Apple", "Microsoft"]);
   });
 
+  it("never sends lowercase words from the question to Finnhub search", async () => {
+    finnhub({ "/news": [] });
+    await latestNewsContext("i was diagnosed with diabetes, should i change savings?", []);
+    expect(fetchMock.mock.calls.map((c) => new URL(c[0]).pathname)).toEqual(["/api/v1/news"]);
+  });
+
   it("never treats finance shorthand as a ticker", async () => {
     finnhub({ "/news": [] });
     await latestNewsContext("Explain how an IPO works", []);

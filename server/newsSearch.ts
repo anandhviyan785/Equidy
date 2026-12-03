@@ -63,7 +63,9 @@ export function pickSymbol(term: string, raw: unknown): string | null {
 }
 
 async function resolveSymbol(term: string): Promise<string | null> {
-  if (NOT_TICKERS.has(term.toUpperCase())) return null;
+  // Only capitalised names and tickers leave this server. Lowercase keywords (which can be anything the
+  // user typed, health or money worries included) are only matched locally against general news.
+  if (!/^[A-Z]/.test(term) || NOT_TICKERS.has(term.toUpperCase())) return null;
   if (term === term.toUpperCase() && isSymbol(term)) return term;
   return cached(`symbol-for:${term.toLowerCase()}`, SYMBOL_TTL_MS, async () => pickSymbol(term, await fh("/search", { q: term, exchange: "US" })));
 }
