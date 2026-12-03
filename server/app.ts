@@ -120,9 +120,11 @@ app.post("/api/chat", requireAuth, throttle("chat", 20), asyncHandler(async (req
   });
   const send = (data: object) => res.write(`data: ${JSON.stringify(data)}\n\n`);
 
-  const intel = await intelContext(symbols, clean[clean.length - 1].content);
+  // Listen before the first await: a "close" that fires during the lookup is never delivered later.
   const abort = new AbortController();
   res.on("close", () => abort.abort());
+  const intel = await intelContext(symbols, clean[clean.length - 1].content);
+  if (abort.signal.aborted) return void res.end();
 
   try {
     const finish = await streamChat(
