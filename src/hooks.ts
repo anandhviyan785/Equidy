@@ -26,7 +26,9 @@ export function useThemeSync() {
 
 export function useIsDark() {
   const theme = useSettings((s) => s.theme);
-  return theme === "dark" || (theme === "system" && systemDark());
+  // Subscribed, so charts re-colour when the device switches between light and dark.
+  const deviceDark = useMediaQuery("(prefers-color-scheme: dark)");
+  return theme === "dark" || (theme === "system" && deviceDark);
 }
 
 /** Drives simulated live price ticks while the tab is visible. */
