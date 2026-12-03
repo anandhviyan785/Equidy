@@ -1,5 +1,5 @@
 import { useAuth, useChats, usePortfolio, useSettings, type AuthUser, type ProviderId } from "@/store";
-import { shouldAdoptLocalData } from "./adopt";
+import { profileAfterSignIn, shouldAdoptLocalData } from "./adopt";
 
 export type Providers = Record<ProviderId, boolean>;
 
@@ -35,7 +35,8 @@ export function loadAuth(): Promise<AuthInfo> {
 function signIn(user: AuthUser) {
   // Each account keeps its own portfolio and chats on this browser.
   const prevOwner = usePortfolio.getState().owner;
-  if (shouldAdoptLocalData(prevOwner, user, useSettings.getState().profile.email)) {
+  const adopt = shouldAdoptLocalData(prevOwner, user, useSettings.getState().profile.email);
+  if (adopt) {
     usePortfolio.setState({ owner: user.id });
   } else {
     // Claim first, so the previous account's sync sees the data is no longer its own and doesn't upload the reset.
@@ -44,7 +45,7 @@ function signIn(user: AuthUser) {
   }
   useAuth.getState().setUser(user);
   const s = useSettings.getState();
-  s.set({ profile: { ...s.profile, name: user.name, email: user.email ?? s.profile.email } });
+  s.set({ profile: profileAfterSignIn(s.profile, user, adopt || prevOwner === user.id) });
 }
 
 async function postJson(path: string, body: object, fallbackError: string): Promise<{ user?: AuthUser }> {
