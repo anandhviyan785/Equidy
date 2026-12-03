@@ -106,25 +106,29 @@ function Companies({ onAsk }: { onAsk: (q: string) => void }) {
   );
 }
 
-function Field({ label, value, onChange, suffix, step = 1 }: { label: string; value: number; onChange: (v: number) => void; suffix?: string; step?: number }) {
+/** The text is kept as typed, so a field can be cleared and never grows a stray leading zero. */
+function Field({ label, value, onChange, suffix, step = 1 }: { label: string; value: string; onChange: (v: string) => void; suffix?: string; step?: number }) {
   const id = useId();
   return (
     <div>
       <label className="label mb-1.5 block" htmlFor={id}>{label}</label>
       <div className="relative">
-        <input id={id} type="number" step={step} min={0} className="input num pr-12" value={value} onChange={(e) => onChange(Math.max(0, Number(e.target.value)))} />
+        <input id={id} type="number" inputMode="decimal" step={step} min={0} placeholder="0" className="input num pr-12" value={value} onChange={(e) => onChange(e.target.value)} />
         {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">{suffix}</span>}
       </div>
     </div>
   );
 }
 
+const toAmount = (text: string) => Math.max(0, Number(text) || 0);
+
 function CompoundCalculator({ onAsk }: { onAsk: (q: string) => void }) {
-  // Every field starts at 0 so the user enters their own numbers.
-  const [principal, setPrincipal] = useState(0);
-  const [monthly, setMonthly] = useState(0);
-  const [rate, setRate] = useState(0);
-  const [years, setYears] = useState(0);
+  // Every field starts empty so the user enters their own numbers.
+  const [principalText, setPrincipal] = useState("");
+  const [monthlyText, setMonthly] = useState("");
+  const [rateText, setRate] = useState("");
+  const [yearsText, setYears] = useState("");
+  const [principal, monthly, rate, years] = [principalText, monthlyText, rateText, yearsText].map(toAmount);
   const rows = useMemo(() => compound(principal, monthly, rate / 100, Math.min(60, Math.max(1, years))), [principal, monthly, rate, years]);
   const last = rows[rows.length - 1];
 
@@ -132,10 +136,10 @@ function CompoundCalculator({ onAsk }: { onAsk: (q: string) => void }) {
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="card space-y-4 p-5">
         <div className="flex items-center gap-2"><Calculator className="h-4 w-4 text-muted" /><span className="label">Compound growth</span></div>
-        <Field label="Initial investment" value={principal} onChange={setPrincipal} suffix="USD" step={1000} />
-        <Field label="Monthly contribution" value={monthly} onChange={setMonthly} suffix="USD" step={50} />
-        <Field label="Annual return" value={rate} onChange={setRate} suffix="%" step={0.5} />
-        <Field label="Years" value={years} onChange={setYears} suffix="yrs" />
+        <Field label="Initial investment" value={principalText} onChange={setPrincipal} suffix="USD" step={1000} />
+        <Field label="Monthly contribution" value={monthlyText} onChange={setMonthly} suffix="USD" step={50} />
+        <Field label="Annual return" value={rateText} onChange={setRate} suffix="%" step={0.5} />
+        <Field label="Years" value={yearsText} onChange={setYears} suffix="yrs" />
         <button className="btn-outline w-full" onClick={() => onAsk(`If I invest $${principal} plus $${monthly} per month at ${rate}% for ${years} years, how does compound interest grow it?`)}>
           Explain this scenario
         </button>
