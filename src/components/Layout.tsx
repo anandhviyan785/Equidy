@@ -5,6 +5,7 @@ import { MobileNav } from "./MobileNav";
 import { Logo } from "./ui";
 import { TickerTape } from "./TickerTape";
 import { ConsentBanner } from "./ConsentBanner";
+import { SyncNotice } from "./SyncNotice";
 import { LandingRoute } from "@/pages/LandingRoute";
 import { trackPage } from "@/lib/analytics";
 import { useLiveTicks, useThemeSync } from "@/hooks";
@@ -55,6 +56,7 @@ export function Layout() {
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileNav />
+        <SyncNotice />
         <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-[env(safe-area-inset-bottom)]" id="main">
           {!isChat && <TickerTape />}
           <Outlet />
