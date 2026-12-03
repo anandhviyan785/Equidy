@@ -6,7 +6,7 @@ import { FormAlert, PasswordField, TextField } from "@/components/auth/AuthField
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { INDICES } from "@/data/securities";
 import { history } from "@/lib/market";
-import { demoSignIn, loadAuth, providerLabel, signInWithEmail, signUpWithEmail, startOAuth, type AuthInfo } from "@/lib/auth";
+import { clearLoginNotice, demoSignIn, loadAuth, readLoginNotice, providerLabel, signInWithEmail, signUpWithEmail, startOAuth, type AuthInfo } from "@/lib/auth";
 import { useAuth, useMarket, type ProviderId } from "@/store";
 import { useLiveTicks, useThemeSync } from "@/hooks";
 import { Change, Logo, Segmented } from "@/components/ui";
@@ -34,9 +34,10 @@ export function LoginPage() {
   const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const urlError = useMemo(() => new URLSearchParams(location.search).get("error"), [location.search]);
-  const [error, setError] = useState<string | null>(urlError);
+  const [error, setError] = useState<string | null>(() => urlError ?? readLoginNotice());
 
   useEffect(() => { loadAuth().then(setInfo); }, []);
+  useEffect(() => { clearLoginNotice(); }, []);
   if (user) return <Navigate to="/" replace />;
 
   // Clerk replaces the built-in forms only when both its server and browser keys are set.

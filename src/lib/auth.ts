@@ -130,6 +130,17 @@ export async function signOut(): Promise<boolean> {
   return true;
 }
 
+const NOTICE_KEY = "equidy.login-notice";
+function saveLoginNotice(message: string) {
+  try { sessionStorage.setItem(NOTICE_KEY, message); } catch { window.alert(message); }
+}
+export function readLoginNotice(): string | null {
+  try { return sessionStorage.getItem(NOTICE_KEY); } catch { return null; }
+}
+export function clearLoginNotice() {
+  try { sessionStorage.removeItem(NOTICE_KEY); } catch { /* storage unavailable */ }
+}
+
 /** Permanently deletes the account and clears this browser's Equidy data. */
 export async function deleteAccount() {
   const current = useAuth.getState().user;
@@ -141,9 +152,12 @@ export async function deleteAccount() {
   // delete, so surface it instead of reporting a false success.
   if (res.status === 401 && !current?.demo) {
     // The session is dead either way, so don't leave the UI looking signed in while every request fails.
+    const message = "Your session has expired, so we couldn't confirm your account was deleted. Please sign in again and retry.";
+    // Signing out leaves this page (and may reload it), so hand the message to the login page.
+    saveLoginNotice(message);
     useAuth.getState().setUser(null);
     endClerkSession(wasClerk);
-    throw new Error("Your session has expired, so we couldn't confirm your account was deleted. Please sign in again and retry.");
+    throw new Error(message);
   }
   if (!res.ok && res.status !== 401) {
     const j = ((await res.json().catch(() => null)) ?? {}) as { error?: string };
