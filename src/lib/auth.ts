@@ -170,6 +170,7 @@ export async function deleteAccount() {
   }
   usePortfolio.setState({ holdings: [], owner: null, ownerEmail: null });
   useChats.getState().clearAll();
+  useSettings.getState().set({ profile: { name: "", email: "" } });
   useAuth.getState().setUser(null);
   endClerkSession(wasClerk);
 }
