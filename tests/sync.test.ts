@@ -6,9 +6,9 @@ vi.mock("../src/lib/ai", () => ({ aiStatus: async () => ({ online, ai: true, ser
 vi.mock("react", async (load) => ({ ...(await load<object>()), useEffect: (fn: () => () => void) => void effects.push(fn()) }));
 
 import { assertSameOwner } from "../server/userdata";
-import { signInWithEmail } from "../src/lib/auth";
+import { signInWithClerk, signInWithEmail } from "../src/lib/auth";
 import { syncError, syncState, useCloudSync } from "../src/lib/sync";
-import { useChats, usePortfolio, type AuthUser } from "../src/store";
+import { useChats, usePortfolio, useSettings, type AuthUser } from "../src/store";
 
 const account = (n: number): AuthUser => ({ id: `email:${n}`, provider: "email", name: `User ${n}`, email: `u${n}@example.com`, avatar: null });
 const holding = { id: "h1", symbol: "AAPL", shares: 1, costBasis: 100, addedAt: 1 };
@@ -39,6 +39,26 @@ const signIn = async (user: AuthUser) => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ user }), { status: 200 })));
   await signInWithEmail(user.email ?? "", "password");
 };
+
+describe("moving to a new sign-in", () => {
+  const clerk = (email: string): AuthUser => ({ id: "clerk:9", provider: "clerk", name: "New", email, avatar: null });
+
+  it("matches the sign-in email, not an edited profile email", async () => {
+    await signIn(account(1));
+    usePortfolio.setState({ holdings: [holding] });
+    useSettings.getState().set({ profile: { name: "User 1", email: "partner@example.com" } });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ user: clerk("partner@example.com") }), { status: 200 })));
+    await signInWithClerk("token");
+    expect(usePortfolio.getState().holdings).toEqual([]);
+
+    await signIn(account(1));
+    usePortfolio.setState({ holdings: [holding] });
+    useSettings.getState().set({ profile: { name: "User 1", email: "work@example.com" } });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ user: clerk("u1@example.com") }), { status: 200 })));
+    await signInWithClerk("token");
+    expect(usePortfolio.getState().holdings).toEqual([holding]);
+  });
+});
 
 describe("cloud sync", () => {
   it("names the account it is saving, so the server can reject a stale tab", async () => {

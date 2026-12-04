@@ -35,8 +35,9 @@ export function loadAuth(): Promise<AuthInfo> {
 
 function signIn(user: AuthUser) {
   // Each account keeps its own portfolio and chats on this browser.
-  const prevOwner = usePortfolio.getState().owner;
-  const adopt = shouldAdoptLocalData(prevOwner, user, useSettings.getState().profile.email);
+  const { owner: prevOwner, ownerEmail } = usePortfolio.getState();
+  // Data saved before the sign-in email was recorded only has the profile's email to go on.
+  const adopt = shouldAdoptLocalData(prevOwner, user, ownerEmail ?? useSettings.getState().profile.email);
   if (adopt) {
     usePortfolio.setState({ owner: user.id });
   } else {
@@ -45,6 +46,7 @@ function signIn(user: AuthUser) {
     if (prevOwner !== user.id) forgetLocalEdits(user.id);
     usePortfolio.getState().claim(user.id);
   }
+  usePortfolio.setState({ ownerEmail: user.email });
   useAuth.getState().setUser(user);
   const s = useSettings.getState();
   s.set({ profile: profileAfterSignIn(s.profile, user, adopt || prevOwner === user.id) });
@@ -166,7 +168,7 @@ export async function deleteAccount() {
     const j = ((await res.json().catch(() => null)) ?? {}) as { error?: string };
     throw new Error(j.error || "We couldn't delete your account. Please try again.");
   }
-  usePortfolio.setState({ holdings: [], owner: null });
+  usePortfolio.setState({ holdings: [], owner: null, ownerEmail: null });
   useChats.getState().clearAll();
   useAuth.getState().setUser(null);
   endClerkSession(wasClerk);

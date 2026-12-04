@@ -49,6 +49,7 @@ export const useSettings = create<SettingsState>()(
 
 interface PortfolioState {
   owner: string | null; // account the saved data belongs to
+  ownerEmail: string | null; // that account's sign-in email (the profile's email can be edited)
   holdings: Holding[];
   watchlist: string[];
   addHolding: (h: Omit<Holding, "id" | "addedAt">) => void;
@@ -67,6 +68,7 @@ export const usePortfolio = create<PortfolioState>()(
   persist(
     (set) => ({
       owner: null,
+      ownerEmail: null,
       holdings: DEFAULT_HOLDINGS,
       watchlist: DEFAULT_WATCH,
       addHolding: (h) =>
