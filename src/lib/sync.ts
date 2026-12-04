@@ -10,8 +10,6 @@ import { api } from "./api";
 const PUSH_DEBOUNCE_MS = 2500;
 const PUSH_MAX_WAIT_MS = 15_000;
 const SLOW_LOAD_MS = 1_500;
-// Kept short: saves are last-writer-wins, so retrying much later could replace a newer save from another device.
-const RETRY_DELAYS_MS = [5_000, 30_000, 120_000];
 
 interface SyncedSettings {
   theme: string;
@@ -86,11 +84,6 @@ export const syncError = () => errorMessage;
 const LOAD_FAILED = "Couldn't load your saved data. Changes made now won't reach your account and will be replaced when it next loads. Reload before making changes.";
 const LOADING = "Still loading your saved data. Changes made before it arrives may be replaced.";
 const SAVE_FAILED = "Your latest changes aren't saved to your account.";
-/** Worth sending again: no connection, rate limited or a server fault. */
-const isTransient = (err: unknown) => {
-  const status = (err as { status?: number }).status ?? 0;
-  return status === 0 || status === 429 || status >= 500;
-};
 // The server explains actionable cases (too much data, signed out), so pass those on.
 const saveError = (err: unknown) => {
   const status = (err as { status?: number }).status ?? 0;
@@ -146,8 +139,6 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   // One save at a time, newest snapshot next, so an older document can never land after a newer one.
   let queued: (UserData & { owner: string }) | null = null;
   let sending: Promise<void> | null = null;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  let attempts = 0;
   const drain = async () => {
     while (queued) {
       const body = queued;
@@ -155,21 +146,15 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
       report("syncing", errorMessage); // keep any warning up until a save succeeds
       try {
         await api("/api/data", { method: "PUT", body });
-        attempts = 0;
         if (!queued) report("synced");
       } catch (err) {
         console.warn("[equidy] cloud sync: push failed:", err);
         report("error", saveError(err));
-        if (!queued && !stopped && isTransient(err) && attempts < RETRY_DELAYS_MS.length) {
-          retry = setTimeout(() => void push(), RETRY_DELAYS_MS[attempts++]);
-        }
       }
     }
     sending = null;
   };
   const push = () => {
-    clearTimeout(retry);
-    retry = undefined;
     timer = undefined;
     firstPending = 0;
     queued = { ...collect(readModified(user.id) || Date.now()), owner: user.id };
@@ -192,9 +177,6 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     writeModified(user.id, now);
     firstPending ||= now;
     if (timer) clearTimeout(timer);
-    clearTimeout(retry); // the debounced save below replaces a pending retry
-    retry = undefined;
-    attempts = 0;
     const wait = Math.max(0, Math.min(PUSH_DEBOUNCE_MS, firstPending + PUSH_MAX_WAIT_MS - now));
     timer = setTimeout(() => void push(), wait);
   };
@@ -204,7 +186,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     useSettings.subscribe(onChange),
   ];
   const flush = () => {
-    if (timer || retry) {
+    if (timer) {
       clearTimeout(timer);
       void push();
     }
