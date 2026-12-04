@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { MobileNav } from "./MobileNav";
@@ -30,6 +30,9 @@ export function Layout() {
   const checked = useAuth((s) => s.checked);
   useLiveMarket();
   useCloudSync(user);
+  // <main> is the scroll container and stays mounted between pages, so start each page at the top.
+  const main = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { if (main.current) main.current.scrollTop = 0; }, [location.pathname]);
   useEffect(() => { void loadAuth(); retitleExisting(); }, []);
   useEffect(() => { trackPage(location.pathname); }, [location.pathname]);
 
@@ -57,7 +60,7 @@ export function Layout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileNav />
         <SyncNotice />
-        <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-[env(safe-area-inset-bottom)]" id="main">
+        <main ref={main} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-[env(safe-area-inset-bottom)]" id="main">
           {!isChat && <TickerTape />}
           <Outlet />
         </main>
