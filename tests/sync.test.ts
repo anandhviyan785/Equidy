@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { apiMock, effects } = vi.hoisted(() => ({ apiMock: vi.fn(), effects: [] as (() => void)[] }));
 vi.mock("../src/lib/api", () => ({ api: apiMock }));
-vi.mock("../src/lib/live", () => ({ services: async () => ({ sync: true }) }));
+vi.mock("../src/lib/ai", () => ({ aiStatus: async () => ({ online, ai: true, services: online ? { sync: true } : undefined }) }));
 vi.mock("react", async (load) => ({ ...(await load<object>()), useEffect: (fn: () => () => void) => void effects.push(fn()) }));
 
 import { assertSameOwner } from "../server/userdata";
@@ -16,8 +16,10 @@ const cloud = (updatedAt: number) => ({ data: { portfolio: { holdings: [holding]
 const puts = () => apiMock.mock.calls.filter(([, init]) => init?.method === "PUT");
 
 let stored: Map<string, string>;
+let online = true;
 beforeEach(() => {
   stored = new Map();
+  online = true;
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => stored.get(k) ?? null,
     setItem: (k: string, v: string) => void stored.set(k, v),
@@ -95,6 +97,46 @@ describe("cloud sync", () => {
     expect(puts()).toHaveLength(3);
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("saves edits made while the first upload is still in flight", async () => {
+    let finish: () => void = () => {};
+    apiMock.mockImplementation(async (_path, init) => (init ? new Promise<void>((ok) => (finish = ok)) : { data: null }));
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+
+    usePortfolio.setState({ watchlist: ["A"] });
+    await vi.advanceTimersByTimeAsync(2500);
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(puts()).toHaveLength(2);
+    expect(puts()[1][1].body.portfolio.watchlist).toEqual(["A"]);
+    vi.useRealTimers();
+  });
+
+  it("warns while the cloud copy is slow to arrive, then clears the warning", async () => {
+    let arrive: (v: unknown) => void = () => {};
+    apiMock.mockImplementation(() => new Promise((ok) => (arrive = ok)));
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(syncError()).toContain("Still loading");
+
+    arrive(cloud(5000));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(syncError()).toBe("");
+    vi.useRealTimers();
+  });
+
+  it("warns instead of staying silent when the server can't be checked", async () => {
+    online = false;
+
+    useCloudSync(account(1));
+
+    await vi.waitFor(() => expect(syncError()).toContain("won't reach your account"));
+    expect(apiMock).not.toHaveBeenCalled();
   });
 
   it("refuses a save meant for another account", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/lib/api", () => ({ api: async () => Promise.reject(new Error("timeout")) }));
-vi.mock("../src/lib/live", () => ({ services: async () => ({ sync: true }) }));
+vi.mock("../src/lib/ai", () => ({ aiStatus: async () => ({ online: true, ai: true, services: { sync: true } }) }));
 let cleanup: undefined | (() => void);
 vi.mock("react", async (load) => ({ ...(await load<object>()), useEffect: (fn: () => () => void) => (cleanup = fn()) }));
 

@@ -1,14 +1,15 @@
 import { useEffect } from "react";
 import { useChats, usePortfolio, useSettings, type AuthUser, type Conversation } from "@/store";
 import type { Holding } from "@/lib/finance";
+import { aiStatus } from "./ai";
 import { api } from "./api";
-import { services } from "./live";
 
 // Cloud sync through the Equidy server (Postgres): the signed-in user's portfolio, watchlist, conversations and settings
 // are saved on the server and restored on any device. Last writer wins, compared by modification time.
 
 const PUSH_DEBOUNCE_MS = 2500;
 const PUSH_MAX_WAIT_MS = 15_000;
+const SLOW_LOAD_MS = 1_500;
 // Kept short: saves are last-writer-wins, so retrying much later could replace a newer save from another device.
 const RETRY_DELAYS_MS = [5_000, 30_000, 120_000];
 
@@ -82,7 +83,8 @@ export const syncState = () => state;
 /** What to tell the user while sync is failing, otherwise "". */
 export const syncError = () => errorMessage;
 
-const LOAD_FAILED = "Couldn't load your saved data. Changes made now won't reach your account and may be lost. Reload to try again.";
+const LOAD_FAILED = "Couldn't load your saved data. Changes made now won't reach your account and will be replaced when it next loads. Reload before making changes.";
+const LOADING = "Still loading your saved data. Changes made before it arrives may be replaced.";
 const SAVE_FAILED = "Your latest changes aren't saved to your account.";
 /** Worth sending again: no connection, rate limited or a server fault. */
 const isTransient = (err: unknown) => {
@@ -107,9 +109,16 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   const report = (s: SyncState, message = "") => {
     if (!stopped && !isCancelled()) setState(s, message);
   };
-  const svc = await services();
-  if (!svc?.sync || user.demo || isCancelled()) return noop;
+  if (user.demo) return noop;
+  const status = await aiStatus();
+  // A failed health check says nothing about whether sync is set up, so don't stay silent about it.
+  if (!status.online) {
+    report("error", LOAD_FAILED);
+    return noop;
+  }
+  if (!status.services?.sync || isCancelled()) return noop;
   setState("syncing");
+  const slow = setTimeout(() => report("syncing", LOADING), SLOW_LOAD_MS);
 
   let remote: UserData | null = null;
   try {
@@ -124,8 +133,11 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     console.warn("[equidy] cloud sync: initial fetch failed:", err);
     report("error", LOAD_FAILED);
     return noop;
+  } finally {
+    clearTimeout(slow);
   }
   if (isCancelled()) return noop;
+  report("syncing"); // clear the slow-load warning
 
   const localModified = readModified(user.id);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -165,13 +177,13 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     return sending;
   };
 
-  if (remote && remote.updatedAt >= localModified) {
+  const useRemote = !!remote && remote.updatedAt >= localModified;
+  if (remote && useRemote) {
     apply(remote);
     writeModified(user.id, remote.updatedAt);
-    setState("synced");
-  } else {
-    if (!localModified) writeModified(user.id, Date.now());
-    await push();
+    report("synced");
+  } else if (!localModified) {
+    writeModified(user.id, Date.now());
   }
 
   const onChange = () => {
@@ -198,6 +210,8 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     }
   };
   window.addEventListener("pagehide", flush);
+  // Not awaited, and only after subscribing, so edits made during this first upload are saved too.
+  if (!useRemote) void push();
   return () => {
     stopped = true;
     unsubs.forEach((u) => u());
