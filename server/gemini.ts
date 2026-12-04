@@ -191,7 +191,7 @@ export async function* sseEvents(stream: ReadableStream<Uint8Array>): AsyncGener
 export async function streamGenerate(req: GenerateRequest, onDelta: (text: string) => void): Promise<FinishReason> {
   const res = await post(req, true);
   if (!res.body) throw new GeminiError("The AI provider returned an empty stream.");
-  let finish: FinishReason = "completed";
+  let finish: FinishReason | null = null;
   let sources: WebSource[] = [];
   for await (const evt of sseEvents(res.body)) {
     const r = evt as GenerateResponse;
@@ -202,6 +202,8 @@ export async function streamGenerate(req: GenerateRequest, onDelta: (text: strin
     if (found.length) sources = found; // grounding metadata arrives on the final chunk(s)
     finish = finishReason(r) ?? finish;
   }
+  // Every complete answer ends with a finish reason; without one the stream was cut off.
+  if (!finish) throw new GeminiError("The AI provider's response was incomplete.", undefined, "incomplete_response");
   if (req.webSearch && finish !== "refusal") {
     const list = sourcesMarkdown(sources);
     if (list) onDelta(list);
@@ -257,6 +259,7 @@ export function describeError(err: unknown): string {
     if (err.status === 429 || err.code === "RESOURCE_EXHAUSTED") return "The AI's free usage limit was reached — please retry in a minute.";
     if (err.status === 401 || err.status === 403 || /api key/i.test(err.message)) return "The server's Gemini API key was rejected.";
     if (err.code === "connection_error") return "Could not reach the AI provider.";
+    if (err.code === "incomplete_response") return "The reply was cut off. Please try again.";
     return `AI provider error (${err.status ?? "unknown"}).`;
   }
   return "Unexpected server error.";

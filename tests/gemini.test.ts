@@ -81,6 +81,12 @@ describe("Gemini client", () => {
     expect(describeError(new GeminiError("quota", 429, "RESOURCE_EXHAUSTED"))).toMatch(/free usage limit/);
   });
 
+  it("reports a stream that ends without finishing as cut off", async () => {
+    fetchMock.mockResolvedValue(new Response(sse([chunk("Half an ans")]), { status: 200 }));
+    const err = await streamGenerate(req, () => {}).catch((e) => e);
+    expect(describeError(err)).toMatch(/cut off/);
+  });
+
   it("throws on an error inside the stream", async () => {
     fetchMock.mockResolvedValue(new Response(sse([chunk("a"), { error: { code: 500, message: "boom", status: "INTERNAL" } }]), { status: 200 }));
     await expect(streamGenerate(req, () => {})).rejects.toThrow("boom");
