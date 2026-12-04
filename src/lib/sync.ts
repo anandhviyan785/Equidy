@@ -35,6 +35,11 @@ const writeModified = (uid: string, t: number) => {
   try { localStorage.setItem(modifiedKey(uid), String(t)); } catch { /* storage unavailable */ }
 };
 
+/** Drops this browser's last-edit time for an account whose local copy is being cleared, so the cloud copy wins. */
+export const forgetLocalEdits = (uid: string) => {
+  try { localStorage.removeItem(modifiedKey(uid)); } catch { /* storage unavailable */ }
+};
+
 function collect(updatedAt: number): UserData {
   const { holdings, watchlist } = usePortfolio.getState();
   const s = useSettings.getState();

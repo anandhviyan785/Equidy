@@ -1,5 +1,6 @@
 import { useAuth, useChats, usePortfolio, useSettings, type AuthUser, type ProviderId } from "@/store";
 import { profileAfterSignIn, shouldAdoptLocalData } from "./adopt";
+import { forgetLocalEdits } from "./sync";
 
 export type Providers = Record<ProviderId, boolean>;
 
@@ -40,6 +41,8 @@ function signIn(user: AuthUser) {
     usePortfolio.setState({ owner: user.id });
   } else {
     if (prevOwner && prevOwner !== user.id) useChats.getState().clearAll();
+    // The local copy starts empty here, so an old edit time must not upload that over the account's cloud copy.
+    if (prevOwner !== user.id) forgetLocalEdits(user.id);
     usePortfolio.getState().claim(user.id);
   }
   useAuth.getState().setUser(user);
