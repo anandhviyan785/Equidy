@@ -7,7 +7,7 @@ vi.mock("react", async (load) => ({ ...(await load<object>()), useEffect: (fn: (
 
 import { assertSameOwner } from "../server/userdata";
 import { signInWithEmail } from "../src/lib/auth";
-import { syncState, useCloudSync } from "../src/lib/sync";
+import { syncError, syncState, useCloudSync } from "../src/lib/sync";
 import { useChats, usePortfolio, type AuthUser } from "../src/store";
 
 const account = (n: number): AuthUser => ({ id: `email:${n}`, provider: "email", name: `User ${n}`, email: `u${n}@example.com`, avatar: null });
@@ -46,6 +46,32 @@ describe("cloud sync", () => {
 
     await vi.waitFor(() => expect(puts()).toHaveLength(1));
     expect(puts()[0][1].body.owner).toBe("email:1");
+  });
+
+  it("sends one save at a time and ignores results once stopped", async () => {
+    let fail: (e: Error) => void = () => {};
+    apiMock.mockImplementation(async (_path, init) => (init ? new Promise((_ok, no) => (fail = no)) : cloud(5000)));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+
+    usePortfolio.setState({ watchlist: ["A"] });
+    await vi.advanceTimersByTimeAsync(2500);
+    usePortfolio.setState({ watchlist: ["B"] });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(puts()).toHaveLength(1);
+
+    effects.splice(0).forEach((stop) => stop?.());
+    fail(new Error("late"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(puts()).toHaveLength(2);
+    expect(puts()[1][1].body.portfolio.watchlist).toEqual(["B"]);
+    fail(new Error("late again"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(syncError()).toBe("");
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("refuses a save meant for another account", () => {

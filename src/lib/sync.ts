@@ -95,6 +95,11 @@ export function onSyncState(fn: (s: SyncState) => void) {
 /** Starts syncing for a signed-in user; returns a function that stops it. */
 async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => void> {
   const noop = () => {};
+  let stopped = false;
+  // A stopped or superseded sync must not overwrite the status of whatever replaced it.
+  const report = (s: SyncState, message = "") => {
+    if (!stopped && !isCancelled()) setState(s, message);
+  };
   const svc = await services();
   if (!svc?.sync || user.demo || isCancelled()) return noop;
   setState("syncing");
@@ -110,7 +115,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     remote = res.data ?? null;
   } catch (err) {
     console.warn("[equidy] cloud sync: initial fetch failed:", err);
-    setState("error", LOAD_FAILED);
+    report("error", LOAD_FAILED);
     return noop;
   }
   if (isCancelled()) return noop;
@@ -119,17 +124,30 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let firstPending = 0;
 
-  const push = async () => {
+  // One save at a time, newest snapshot next, so an older document can never land after a newer one.
+  let queued: (UserData & { owner: string }) | null = null;
+  let sending: Promise<void> | null = null;
+  const drain = async () => {
+    while (queued) {
+      const body = queued;
+      queued = null;
+      report("syncing", errorMessage); // keep any warning up until a save succeeds
+      try {
+        await api("/api/data", { method: "PUT", body });
+        if (!queued) report("synced");
+      } catch (err) {
+        console.warn("[equidy] cloud sync: push failed:", err);
+        report("error", saveError(err));
+      }
+    }
+    sending = null;
+  };
+  const push = () => {
     timer = undefined;
     firstPending = 0;
-    setState("syncing");
-    try {
-      await api("/api/data", { method: "PUT", body: { ...collect(readModified(user.id) || Date.now()), owner: user.id } });
-      setState("synced");
-    } catch (err) {
-      console.warn("[equidy] cloud sync: push failed:", err);
-      setState("error", saveError(err));
-    }
+    queued = { ...collect(readModified(user.id) || Date.now()), owner: user.id };
+    sending ??= drain();
+    return sending;
   };
 
   if (remote && remote.updatedAt >= localModified) {
@@ -163,10 +181,10 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   };
   window.addEventListener("pagehide", flush);
   return () => {
+    stopped = true;
     unsubs.forEach((u) => u());
     window.removeEventListener("pagehide", flush);
     flush();
-    setState("off");
   };
 }
 
@@ -184,6 +202,7 @@ export function useCloudSync(user: AuthUser | null) {
     return () => {
       cancelled = true;
       stop?.();
+      setState("off");
     };
   }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
 }
