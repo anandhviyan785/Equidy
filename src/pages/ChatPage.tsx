@@ -138,7 +138,7 @@ export function ChatPage() {
             stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
           }}
         >
-          <ReplyAnnouncer key={conv.id} streaming={!!streamingId} failed={!!lastAssistant?.error} />
+          <ReplyAnnouncer key={conv.id} streaming={!!streamingId} failed={!!lastAssistant?.error} empty={!lastAssistant?.content} />
           {/* Bottom padding keeps the last message clear of the floating message box. */}
           <div className="mx-auto w-full max-w-3xl space-y-7 px-4 pb-44 pt-8">
             {conv.messages.map((m) => (
@@ -165,14 +165,14 @@ export function ChatPage() {
 }
 
 /** Tells screen reader users when a reply starts and ends, without reading every streamed word. */
-function ReplyAnnouncer({ streaming, failed }: { streaming: boolean; failed: boolean }) {
+function ReplyAnnouncer({ streaming, failed, empty }: { streaming: boolean; failed: boolean; empty: boolean }) {
   const [message, setMessage] = useState("");
   const wasStreaming = useRef(false);
   useEffect(() => {
     if (streaming) setMessage("Equidy is replying…");
-    else if (wasStreaming.current) setMessage(failed ? "The reply failed." : "Reply ready.");
+    else if (wasStreaming.current) setMessage(failed ? "The reply failed." : empty ? "The reply was stopped." : "Reply ready.");
     wasStreaming.current = streaming;
-  }, [streaming, failed]);
+  }, [streaming, failed, empty]);
   return <p role="status" className="sr-only">{message}</p>;
 }
 
@@ -202,7 +202,9 @@ function Message({ m, streaming, canRegenerate, onRegenerate }: { m: ChatMessage
     // Replies are plain text on the page; only the user's messages sit in a box.
     <div className="group animate-fade-up">
       <div className="min-w-0">
-        {m.content ? (
+        {!m.content && !streaming ? (
+          <p className="py-2 text-sm text-muted">No reply — it was stopped or interrupted.</p>
+        ) : m.content ? (
           <div className={cn(m.error && "text-down")}>
             <Markdown text={m.content} />
             {streaming && <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-blink rounded-sm bg-accent" />}
@@ -213,9 +215,9 @@ function Message({ m, streaming, canRegenerate, onRegenerate }: { m: ChatMessage
             <span className="ml-2 text-xs text-muted">Analysing…</span>
           </div>
         )}
-        {!streaming && m.content && (
+        {!streaming && (
           <div className="mt-2 flex items-center gap-1 text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100">
-            <button className="btn-ghost p-1.5" onClick={copy} aria-label="Copy">{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}</button>
+            {m.content && <button className="btn-ghost p-1.5" onClick={copy} aria-label="Copy">{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}</button>}
             {canRegenerate && <button className="btn-ghost p-1.5" onClick={onRegenerate} aria-label="Regenerate"><RotateCcw className="h-3.5 w-3.5" /></button>}
             {m.source && <span className="ml-1 text-[11px]">{SOURCE_LABEL[m.source] ?? "Offline engine"}</span>}
           </div>
