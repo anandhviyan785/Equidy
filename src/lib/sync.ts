@@ -101,10 +101,12 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
 
   let remote: UserData | null = null;
   try {
-    const res = await api<{ data?: UserData | null }>("/api/data");
+    const res = await api<{ data?: UserData | null; owner?: string }>("/api/data");
     // A 200 without a `data` key (proxy/CDN page, truncated body) must not read as "no cloud data":
     // that would make us push local state over the user's cloud copy.
     if (!res || !("data" in res)) throw new Error("Unexpected response from /api/data");
+    // Another tab may have switched accounts, and this one must not take on that account's data.
+    if (res.owner && res.owner !== user.id) throw new Error("Signed in to a different account");
     remote = res.data ?? null;
   } catch (err) {
     console.warn("[equidy] cloud sync: initial fetch failed:", err);
@@ -122,7 +124,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     firstPending = 0;
     setState("syncing");
     try {
-      await api("/api/data", { method: "PUT", body: collect(readModified(user.id) || Date.now()) });
+      await api("/api/data", { method: "PUT", body: { ...collect(readModified(user.id) || Date.now()), owner: user.id } });
       setState("synced");
     } catch (err) {
       console.warn("[equidy] cloud sync: push failed:", err);

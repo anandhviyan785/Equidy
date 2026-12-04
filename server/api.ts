@@ -2,7 +2,7 @@ import express, { type Request, type Response } from "express";
 import { readSession, requireAuth, requireUser, type SessionUser } from "./auth.js";
 import { getCompanyIntel, getMarketNews, intelEnabled } from "./finnhub.js";
 import { getHistory, getQuotes, isSymbol, marketStatus } from "./market.js";
-import { DataError, loadUserData, parseUserData, saveUserData, syncEnabled } from "./userdata.js";
+import { assertSameOwner, DataError, loadUserData, parseUserData, saveUserData, syncEnabled } from "./userdata.js";
 import { rateLimit, AccountError } from "./accounts.js";
 import { reportError } from "./monitoring.js";
 
@@ -99,7 +99,7 @@ apiRouter.get(
   requireUser,
   handle(async (_req, res) => {
     if (!syncEnabled()) throw new DataError("Cloud sync isn't set up on this server.", 503);
-    return { data: await loadUserData(user(res).id) };
+    return { data: await loadUserData(user(res).id), owner: user(res).id };
   }),
 );
 
@@ -110,6 +110,7 @@ apiRouter.put(
   throttle("sync", 30),
   handle(async (req, res) => {
     if (!syncEnabled()) throw new DataError("Cloud sync isn't set up on this server.", 503);
+    assertSameOwner(req.body, user(res).id);
     await saveUserData(user(res).id, parseUserData(req.body));
     return { ok: true };
   }),

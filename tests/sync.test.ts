@@ -5,6 +5,7 @@ vi.mock("../src/lib/api", () => ({ api: apiMock }));
 vi.mock("../src/lib/live", () => ({ services: async () => ({ sync: true }) }));
 vi.mock("react", async (load) => ({ ...(await load<object>()), useEffect: (fn: () => () => void) => void effects.push(fn()) }));
 
+import { assertSameOwner } from "../server/userdata";
 import { signInWithEmail } from "../src/lib/auth";
 import { syncState, useCloudSync } from "../src/lib/sync";
 import { useChats, usePortfolio, type AuthUser } from "../src/store";
@@ -38,6 +39,21 @@ const signIn = async (user: AuthUser) => {
 };
 
 describe("cloud sync", () => {
+  it("names the account it is saving, so the server can reject a stale tab", async () => {
+    apiMock.mockResolvedValue({ data: null });
+
+    useCloudSync(account(1));
+
+    await vi.waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0][1].body.owner).toBe("email:1");
+  });
+
+  it("refuses a save meant for another account", () => {
+    expect(() => assertSameOwner({ owner: "email:1" }, "email:2")).toThrow(/different account/);
+    expect(() => assertSameOwner({ owner: "email:2" }, "email:2")).not.toThrow();
+    expect(() => assertSameOwner({}, "email:2")).not.toThrow();
+  });
+
   it("loads the cloud copy, not an emptied one, when someone returns to a shared browser", async () => {
     await signIn(account(1));
     stored.set("equidy.sync.modified.email:1", "9000"); // an edit that never reached the cloud
