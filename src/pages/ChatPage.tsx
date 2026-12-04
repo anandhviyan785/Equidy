@@ -313,7 +313,7 @@ function AiDisclaimer() {
   return (
     <p className="mt-2 text-center text-[10px] leading-snug text-muted">
       Equidy's AI can make mistakes and is not financial advice. Check important information before acting on it.{" "}
-      <Link to="/terms" className="text-blue-500 hover:underline dark:text-blue-400">Terms &amp; Conditions</Link>
+      <Link to="/terms" className="text-blue-700 underline dark:text-blue-400">Terms &amp; Conditions</Link>
     </p>
   );
 }
