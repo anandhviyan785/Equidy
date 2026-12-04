@@ -1,6 +1,7 @@
 import { cached } from "./cache.js";
 import { getEnv } from "./env.js";
 import { requestJson } from "./http.js";
+import { sanitizeHeadline } from "./vector.js";
 
 // Financial intelligence from Finnhub: company profile, key metrics, analyst recommendations,
 // earnings surprises, peers and news. Used by the symbol page and fed to the AI as context.
@@ -159,7 +160,8 @@ const fmt = (v: number | null | undefined, d = 2) => (v === null || v === undefi
 
 /** Compact text for the AI's context window. */
 export function intelToText(i: CompanyIntel): string {
-  const lines = [`${i.symbol}${i.profile ? ` — ${i.profile.name} (${i.profile.industry}, ${i.profile.country}, ${i.profile.exchange})` : ""}`];
+  const clean = sanitizeHeadline; // third-party text must not add lines to the prompt
+  const lines = [`${i.symbol}${i.profile ? ` — ${clean(i.profile.name)} (${clean(i.profile.industry)}, ${clean(i.profile.country)}, ${clean(i.profile.exchange)})` : ""}`];
   if (i.profile?.marketCapB) lines.push(`Market cap: $${i.profile.marketCapB.toFixed(1)}B`);
   const m = Object.entries(i.metrics).map(([k, v]) => `${METRIC_KEYS[k]} ${fmt(v)}`);
   if (m.length) lines.push(`Key metrics: ${m.join("; ")}`);
@@ -169,6 +171,6 @@ export function intelToText(i: CompanyIntel): string {
   }
   if (i.earnings.length) lines.push(`Recent EPS (actual vs estimate): ${i.earnings.map((e) => `${e.period} ${fmt(e.actual)} vs ${fmt(e.estimate)} (${fmt(e.surprisePercent, 1)}% surprise)`).join("; ")}`);
   if (i.peers.length) lines.push(`Peers: ${i.peers.join(", ")}`);
-  if (i.news.length) lines.push(`Headlines (last 7 days): ${i.news.slice(0, 5).map((n) => `"${n.headline}" (${n.source}, ${new Date(n.datetime).toISOString().slice(0, 10)})`).join("; ")}`);
+  if (i.news.length) lines.push(`Headlines (last 7 days): ${i.news.slice(0, 5).map((n) => `"${clean(n.headline)}" (${clean(n.source)}, ${new Date(n.datetime).toISOString().slice(0, 10)})`).join("; ")}`);
   return lines.join("\n");
 }
