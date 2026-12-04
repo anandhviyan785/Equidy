@@ -137,7 +137,7 @@ function sourcesMarkdown(sources: WebSource[]): string {
   if (!sources.length) return "";
   const items = sources
     .slice(0, MAX_SOURCES)
-    .map((s) => `- [${s.title.replace(/[[\]()\n]/g, " ").trim()}](${s.uri.replace(/[()\s]/g, encodeURIComponent)})`);
+    .map((s) => `- [${s.title.replace(/[[\]()\n]/g, " ").trim()}](${s.uri.replace(/[()\s]/g, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`)})`);
   return `\n\n**Sources**\n${items.join("\n")}`;
 }
 
