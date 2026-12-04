@@ -74,6 +74,29 @@ describe("cloud sync", () => {
     vi.restoreAllMocks();
   });
 
+  it("retries a save that failed for lack of a connection, but not a rejected one", async () => {
+    let status = 0;
+    apiMock.mockImplementation(async (_path, init) => {
+      if (!init) return cloud(5000);
+      throw Object.assign(new Error("nope"), { status });
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+
+    usePortfolio.setState({ watchlist: ["A"] });
+    await vi.advanceTimersByTimeAsync(2500 + 5000);
+    expect(puts()).toHaveLength(2);
+
+    status = 409;
+    usePortfolio.setState({ watchlist: ["B"] });
+    await vi.advanceTimersByTimeAsync(2500 + 200_000);
+    expect(puts()).toHaveLength(3);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   it("refuses a save meant for another account", () => {
     expect(() => assertSameOwner({ owner: "email:1" }, "email:2")).toThrow(/different account/);
     expect(() => assertSameOwner({ owner: "email:2" }, "email:2")).not.toThrow();
