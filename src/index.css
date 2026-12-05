@@ -85,3 +85,4 @@
 [data-reveal].is-visible { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: no-preference) { #root { scroll-behavior: smooth; } }
 @media (prefers-reduced-motion: reduce) { [data-reveal] { opacity: 1; transform: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .animate-fade-up, .animate-blink, .animate-pulse { animation: none !important; } }
