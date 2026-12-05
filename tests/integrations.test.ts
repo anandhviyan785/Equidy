@@ -36,3 +36,11 @@ describe("history merge", () => {
     expect(mergeHistory(sim, real, 2)).toEqual(real.slice(-2));
   });
 });
+
+describe("parseUserData limits", () => {
+  it("rejects a document over a limit instead of silently dropping the rest", () => {
+    const chats = Array.from({ length: 301 }, (_, i) => ({ id: `c${i}` }));
+    expect(() => parseUserData({ chats })).toThrow(/more than 300 conversations/);
+    expect(parseUserData({ chats: chats.slice(1) }).chats).toHaveLength(300);
+  });
+});
