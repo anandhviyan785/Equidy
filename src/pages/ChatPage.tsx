@@ -133,8 +133,10 @@ export function ChatPage() {
 
   return (
     <div className="flex h-full flex-col">
+      {/* Always present, unlike the visible title bar, which phones don't show. */}
+      <h1 className="sr-only">{conv.title}</h1>
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-4 max-lg:hidden">
-        <h2 className="truncate text-sm font-medium">{conv.title}</h2>
+        <p aria-hidden="true" className="truncate text-sm font-medium">{conv.title}</p>
         <StatusBadge status={status} />
       </div>
       <div className="relative min-h-0 flex-1">
@@ -198,9 +200,10 @@ function Message({ m, streaming, canRegenerate, onRegenerate }: { m: ChatMessage
   const [copied, setCopied] = useState(false);
   if (m.role === "user") {
     return (
-      <div className="flex justify-end animate-fade-up">
+      <article className="flex justify-end animate-fade-up">
+        <span className="sr-only">You said:</span>
         <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-br-lg bg-elevated px-4 py-2.5 text-[15px] leading-relaxed">{m.content}</div>
-      </div>
+      </article>
     );
   }
   const copy = async () => {
@@ -208,7 +211,8 @@ function Message({ m, streaming, canRegenerate, onRegenerate }: { m: ChatMessage
   };
   return (
     // Replies are plain text on the page; only the user's messages sit in a box.
-    <div className="group animate-fade-up">
+    <article className="group animate-fade-up">
+      <span className="sr-only">Equidy replied:</span>
       <div className="min-w-0">
         {!m.content && !streaming ? (
           <p className="py-2 text-sm text-muted">No reply — it was stopped or interrupted.</p>
@@ -231,7 +235,7 @@ function Message({ m, streaming, canRegenerate, onRegenerate }: { m: ChatMessage
           </div>
         )}
       </div>
-    </div>
+    </article>
   );
 }
 
