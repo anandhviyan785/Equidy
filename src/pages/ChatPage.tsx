@@ -44,6 +44,9 @@ export function ChatPage() {
   // the draft lives here so it survives the box moving when the window crosses the breakpoint.
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const homeDraft = useState("");
+  const [, setHomeDraft] = homeDraft;
+  // This component is reused for open chats, so drop the home draft once one is opened.
+  useEffect(() => { if (id) setHomeDraft(""); }, [id, setHomeDraft]);
 
   const lastLen = conv?.messages[conv.messages.length - 1]?.content.length ?? 0;
   // Switching conversations reuses this component, so re-pin to the bottom before scrolling.
