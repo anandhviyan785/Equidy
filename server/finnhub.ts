@@ -171,10 +171,10 @@ export function intelToText(i: CompanyIntel): string {
   if (m.length) lines.push(`Key metrics: ${m.join("; ")}`);
   if (i.recommendation) {
     const r = i.recommendation;
-    lines.push(`Analyst ratings (${r.period}): strong buy ${r.strongBuy}, buy ${r.buy}, hold ${r.hold}, sell ${r.sell}, strong sell ${r.strongSell}`);
+    lines.push(`Analyst ratings (${clean(r.period)}): strong buy ${r.strongBuy}, buy ${r.buy}, hold ${r.hold}, sell ${r.sell}, strong sell ${r.strongSell}`);
   }
-  if (i.earnings.length) lines.push(`Recent EPS (actual vs estimate): ${i.earnings.map((e) => `${e.period} ${fmt(e.actual)} vs ${fmt(e.estimate)} (${fmt(e.surprisePercent, 1)}% surprise)`).join("; ")}`);
-  if (i.peers.length) lines.push(`Peers: ${i.peers.join(", ")}`);
+  if (i.earnings.length) lines.push(`Recent EPS (actual vs estimate): ${i.earnings.map((e) => `${clean(e.period)} ${fmt(e.actual)} vs ${fmt(e.estimate)} (${fmt(e.surprisePercent, 1)}% surprise)`).join("; ")}`);
+  if (i.peers.length) lines.push(`Peers: ${i.peers.map(clean).join(", ")}`);
   if (i.news.length) lines.push(`Headlines (last 7 days): ${i.news.slice(0, 5).map((n) => `"${clean(n.headline)}" (${clean(n.source)}, ${new Date(n.datetime).toISOString().slice(0, 10)})`).join("; ")}`);
   return lines.join("\n");
 }
