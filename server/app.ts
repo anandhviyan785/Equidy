@@ -11,6 +11,7 @@ import { FRESHNESS_RULES, currentTimeNote } from "./freshness.js";
 import { latestNewsContext } from "./newsSearch.js";
 import { rejectCrossSite, securityHeaders } from "./security.js";
 import { envStatus } from "./config.js";
+import { envNumber } from "./env.js";
 import { chatBody, parseBody, titleBody } from "./schemas.js";
 
 export { MODEL, PROVIDER };
@@ -92,7 +93,13 @@ app.post("/api/title", requireAuth, throttle("title", 30), asyncHandler(async (r
   }
 }));
 
-app.post("/api/chat", requireAuth, throttle("chat", 20), asyncHandler(async (req, res) => {
+// Daily ceilings bound what one account, or many throwaway accounts behind one address, can spend on AI.
+const DAY_MS = 86_400_000;
+const DAILY_LIMIT_MESSAGE = "You've reached today's message limit. Please try again tomorrow.";
+const chatPerAccountDaily = throttle("chat-day", envNumber("CHAT_DAILY_LIMIT", 300), DAY_MS, { message: DAILY_LIMIT_MESSAGE });
+const chatPerIpDaily = throttle("chat-day-ip", envNumber("CHAT_DAILY_LIMIT_PER_IP", 1000), DAY_MS, { byIp: true, message: DAILY_LIMIT_MESSAGE });
+
+app.post("/api/chat", requireAuth, throttle("chat", 20), chatPerAccountDaily, chatPerIpDaily, asyncHandler(async (req, res) => {
   if (!hasKey) {
     res.status(503).json({ error: NOT_CONFIGURED });
     return;

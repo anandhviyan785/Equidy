@@ -32,12 +32,13 @@ function handle(fn: (req: Request, res: Response) => Promise<unknown>) {
 }
 
 /** Per-visitor throttle for endpoints that spend third-party quota. */
-export function throttle(name: string, max: number, windowMs = 60_000) {
+export function throttle(name: string, max: number, windowMs = 60_000, opts: { byIp?: boolean; message?: string } = {}) {
   return async (req: Request, res: Response, next: () => void) => {
     try {
-      await rateLimit(`${name}:${readSession(req)?.id ?? req.ip}`, max, windowMs);
+      const visitor = opts.byIp ? req.ip : readSession(req)?.id ?? req.ip;
+      await rateLimit(`${name}:${visitor}`, max, windowMs);
     } catch (err) {
-      if (err instanceof AccountError && err.status === 429) return void res.status(429).json({ error: err.message });
+      if (err instanceof AccountError && err.status === 429) return void res.status(429).json({ error: opts.message ?? err.message });
       console.error(`[equidy] throttle ${name} failed:`, err);
       await reportError(err, `throttle:${name}`);
       return void res.status(500).json({ error: "Something went wrong on our side. Please try again." });

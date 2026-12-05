@@ -97,3 +97,19 @@ describe("deleted-account sessions", () => {
     }
   });
 });
+
+describe("daily throttle", () => {
+  it("limits by address across accounts and explains the daily limit", async () => {
+    const { throttle } = await import("../server/api");
+    const run = throttle("test-day", 1, 86_400_000, { byIp: true, message: "Try tomorrow." });
+    const call = async () => {
+      const out: { status?: number; error?: string; passed?: boolean } = {};
+      const res = { status: (s: number) => ({ json: (b: { error: string }) => Object.assign(out, { status: s, error: b.error }) }) };
+      await run({ ip: "203.0.113.9", headers: {} } as never, res as never, () => (out.passed = true));
+      return out;
+    };
+
+    expect(await call()).toEqual({ passed: true });
+    expect(await call()).toEqual({ status: 429, error: "Try tomorrow." });
+  });
+});
