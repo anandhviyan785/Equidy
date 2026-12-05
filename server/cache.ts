@@ -13,6 +13,8 @@ const NEGATIVE_TTL_MS = 5 * 60_000;
 interface Options {
   /** Also store in the database so other server instances can reuse it. */
   persist?: boolean;
+  /** True for an incomplete result: it is kept like a miss (briefly, and never persisted) so it is retried soon. */
+  isPartial?: (value: unknown) => boolean;
 }
 
 export function peek<T>(key: string, ttlMs: number): T | undefined {
@@ -96,8 +98,9 @@ export async function cached<T>(key: string, ttlMs: number, loader: () => Promis
     }
     const value = await loader();
     // Misses expire after NEGATIVE_TTL_MS whatever ttlMs is, so a rate-limited provider is retried soon.
-    remember(key, value, value === null ? Date.now() - Math.max(0, ttlMs - NEGATIVE_TTL_MS) : Date.now());
-    if (value !== null && opts.persist) await writePersisted(key, value, ttlMs);
+    const incomplete = value === null || !!opts.isPartial?.(value);
+    remember(key, value, incomplete ? Date.now() - Math.max(0, ttlMs - NEGATIVE_TTL_MS) : Date.now());
+    if (!incomplete && opts.persist) await writePersisted(key, value, ttlMs);
     return value;
   })().finally(() => inflight.delete(key));
   inflight.set(key, run);

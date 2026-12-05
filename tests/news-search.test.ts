@@ -2,7 +2,7 @@ import { intelToText } from "../server/finnhub";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { latestNewsContext, newsTopics, pickSymbol, rankNews } from "../server/newsSearch";
 import { clearCache } from "../server/cache";
-import { parseNews } from "../server/finnhub";
+import { getCompanyIntel, parseNews } from "../server/finnhub";
 
 const fetchMock = vi.fn();
 beforeEach(() => {
@@ -143,5 +143,21 @@ describe("intelToText", () => {
       asOf: 0,
     });
     expect(text.split("\n")).toHaveLength(2);
+  });
+});
+
+describe("getCompanyIntel", () => {
+  it("retries soon after a partial Finnhub failure instead of caching the gaps for hours", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    finnhub({ "/stock/profile2": { name: "Acme" } });
+    expect((await getCompanyIntel("AAA"))?.partial).toBe(true);
+    const calls = fetchMock.mock.calls.length;
+
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    await getCompanyIntel("AAA");
+
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(calls);
+    vi.useRealTimers();
   });
 });

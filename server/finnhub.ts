@@ -42,6 +42,8 @@ export interface CompanyIntel {
   peers: string[];
   news: NewsItem[];
   asOf: number;
+  /** Set when at least one Finnhub call failed, so some sections are missing. */
+  partial?: boolean;
 }
 
 const METRIC_KEYS: Record<string, string> = {
@@ -140,12 +142,14 @@ async function loadIntel(symbol: string): Promise<CompanyIntel | null> {
     peers: (Array.isArray(peers) ? peers : []).filter((p) => typeof p === "string" && p !== symbol).slice(0, 8),
     news: parseNews(news, 8),
     asOf: Date.now(),
+    partial: [profile, metric, recs, earnings, peers, news].some((r) => r === null),
   };
 }
 
 export function getCompanyIntel(symbol: string): Promise<CompanyIntel | null> {
   if (!intelEnabled() || CRYPTO.has(symbol)) return Promise.resolve(null);
-  return cached(`intel:${symbol}`, INTEL_TTL_MS, () => loadIntel(symbol), { persist: true });
+  const isPartial = (v: unknown) => !!(v as CompanyIntel).partial;
+  return cached(`intel:${symbol}`, INTEL_TTL_MS, () => loadIntel(symbol), { persist: true, isPartial });
 }
 
 export function getMarketNews(): Promise<NewsItem[] | null> {
