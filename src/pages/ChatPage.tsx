@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowUp, Square, Mic, Copy, Check, RotateCcw, Apple, Percent, PieChart, Scale, Activity, ShieldAlert, WifiOff } from "lucide-react";
 import { useChats, type ChatMessage } from "@/store";
@@ -40,6 +40,10 @@ export function ChatPage() {
   const status = useAIStatus();
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  // One home composer at a time (a hidden second one would size itself wrongly and keep dictating unseen);
+  // the draft lives here so it survives the box moving when the window crosses the breakpoint.
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const homeDraft = useState("");
 
   const lastLen = conv?.messages[conv.messages.length - 1]?.content.length ?? 0;
   // Switching conversations reuses this component, so re-pin to the bottom before scrolling.
@@ -105,18 +109,22 @@ export function ChatPage() {
               </p>
             </div>
             {/* Desktop: the message box sits in the middle of the page. */}
-            <div className="max-lg:hidden">
-              <Composer onSubmit={submit} streaming={false} large />
-              <AiDisclaimer />
-            </div>
+            {isDesktop && (
+              <div>
+                <Composer onSubmit={submit} streaming={false} draft={homeDraft} large />
+                <AiDisclaimer />
+              </div>
+            )}
             {suggestions}
           </div>
         </div>
         {/* Phones: the message box is pinned to the bottom, so it never needs scrolling to reach. */}
-        <div className="shrink-0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:hidden">
-          <Composer onSubmit={submit} streaming={false} />
-          <AiDisclaimer />
-        </div>
+        {!isDesktop && (
+          <div className="shrink-0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+            <Composer onSubmit={submit} streaming={false} draft={homeDraft} />
+            <AiDisclaimer />
+          </div>
+        )}
       </div>
     );
   }
@@ -227,8 +235,18 @@ function Message({ m, streaming, canRegenerate, onRegenerate }: { m: ChatMessage
   );
 }
 
-function Composer({ onSubmit, streaming, onStop, large }: { onSubmit: (t: string) => void; streaming: boolean; onStop?: () => void; large?: boolean }) {
-  const [text, setText] = useState("");
+interface ComposerProps {
+  onSubmit: (t: string) => void;
+  streaming: boolean;
+  onStop?: () => void;
+  large?: boolean;
+  /** Text held by the parent, for a box that can be remounted without losing what was typed. */
+  draft?: [string, Dispatch<SetStateAction<string>>];
+}
+
+function Composer({ onSubmit, streaming, onStop, large, draft }: ComposerProps) {
+  const ownDraft = useState("");
+  const [text, setText] = draft ?? ownDraft;
   const ref = useRef<HTMLTextAreaElement>(null);
   const narrow = useMediaQuery("(max-width: 640px)");
   // Focus on desktop only; on phones it would pop the keyboard over the page.
