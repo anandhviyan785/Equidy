@@ -5,6 +5,7 @@ import { getHistory, getQuotes, isSymbol, marketStatus } from "./market.js";
 import { assertSameOwner, DataError, loadUserData, parseUserData, saveUserData, syncEnabled } from "./userdata.js";
 import { rateLimit, AccountError } from "./accounts.js";
 import { reportError } from "./monitoring.js";
+import { ipKey } from "./ipKey.js";
 
 // REST routes for market data (Alpha Vantage/Finnhub), intelligence (Finnhub) and cloud sync (Postgres).
 
@@ -35,7 +36,7 @@ function handle(fn: (req: Request, res: Response) => Promise<unknown>) {
 export function throttle(name: string, max: number, windowMs = 60_000, opts: { byIp?: boolean; message?: string } = {}) {
   return async (req: Request, res: Response, next: () => void) => {
     try {
-      const visitor = opts.byIp ? req.ip : readSession(req)?.id ?? req.ip;
+      const visitor = opts.byIp ? ipKey(req.ip) : readSession(req)?.id ?? ipKey(req.ip);
       await rateLimit(`${name}:${visitor}`, max, windowMs);
     } catch (err) {
       if (err instanceof AccountError && err.status === 429) return void res.status(429).json({ error: opts.message ?? err.message });

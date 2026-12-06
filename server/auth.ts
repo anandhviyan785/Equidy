@@ -12,6 +12,7 @@ import { reportError } from "./monitoring.js";
 import { asyncHandler } from "./async.js";
 import { accountBody, parseBody, tokenBody } from "./schemas.js";
 import { isSessionRevoked, markUserDeleted, revokeSessionsBefore } from "./tombstones.js";
+import { ipKey } from "./ipKey.js";
 
 // Sign-in: email + password accounts (stored in Postgres, see accounts.ts) and OAuth with
 // Google, Microsoft (Entra ID) and Apple. Each OAuth provider is enabled when its credentials are set.
@@ -246,7 +247,7 @@ const rememberDevice = (res: Response, email: string) => setCookie(res, DEVICE_C
 function accountRoute(action: "signup" | "signin") {
   return async (req: Request, res: Response) => {
     try {
-      await rateLimit(`${action}:${req.ip}`);
+      await rateLimit(`${action}:${ipKey(req.ip)}`);
       const body = parseBody(accountBody, req.body);
       if (!body) throw new AccountError("Enter a valid email address and password.");
       // Per-account cap on top of the per-IP one, so many IPs can't guess one account's password.
@@ -288,7 +289,7 @@ async function sendAccountError(res: Response, err: unknown, where: string) {
 authRouter.post("/forgot", express.json(), async (req, res) => {
   try {
     const email = (req.body as { email?: unknown } | undefined)?.email;
-    await rateLimit(`forgot:${req.ip}`, RESET_REQUESTS_PER_IP);
+    await rateLimit(`forgot:${ipKey(req.ip)}`, RESET_REQUESTS_PER_IP);
     if (typeof email === "string" && email.trim()) await rateLimit(`forgot-email:${normalizeEmail(email)}`, RESET_REQUESTS_PER_EMAIL);
     await requestPasswordReset(email);
     res.json({ ok: true });
@@ -300,7 +301,7 @@ authRouter.post("/forgot", express.json(), async (req, res) => {
 // Sets a new password from an emailed link and signs the person in.
 authRouter.post("/reset", express.json(), async (req, res) => {
   try {
-    await rateLimit(`reset:${req.ip}`);
+    await rateLimit(`reset:${ipKey(req.ip)}`);
     const body = (req.body ?? {}) as { token?: unknown; password?: unknown };
     const acct = await resetPassword(body.token, body.password);
     const user = emailSessionUser(acct);
@@ -316,7 +317,7 @@ authRouter.post("/reset", express.json(), async (req, res) => {
 authRouter.post("/clerk", express.json(), async (req, res) => {
   if (!clerkEnabled()) return void res.status(404).json({ error: "That sign-in method isn't available." });
   try {
-    await rateLimit(`clerk:${req.ip}`, 30);
+    await rateLimit(`clerk:${ipKey(req.ip)}`, 30);
   } catch (err) {
     return void res.status(429).json({ error: (err as Error).message });
   }
@@ -345,7 +346,7 @@ const OAUTH_STARTS_PER_IP = 30;
 // Account deletion (required by the App Store and Google Play for apps with sign-up).
 authRouter.post("/delete", asyncHandler(async (req, res) => {
   try {
-    await rateLimit(`delete:${req.ip}`, DELETE_REQUESTS_PER_IP);
+    await rateLimit(`delete:${ipKey(req.ip)}`, DELETE_REQUESTS_PER_IP);
   } catch (err) {
     return void res.status(429).json({ error: (err as Error).message });
   }
@@ -378,7 +379,7 @@ authRouter.post("/delete", asyncHandler(async (req, res) => {
 
 authRouter.get("/:provider/start", asyncHandler(async (req, res) => {
   try {
-    await rateLimit(`oauth-start:${req.ip}`, OAUTH_STARTS_PER_IP);
+    await rateLimit(`oauth-start:${ipKey(req.ip)}`, OAUTH_STARTS_PER_IP);
   } catch (err) {
     return fail(res, (err as Error).message);
   }
