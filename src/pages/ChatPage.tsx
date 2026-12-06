@@ -225,8 +225,8 @@ function Message({ m, streaming, canRegenerate, onRegenerate }: { m: ChatMessage
             {streaming && <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-blink rounded-sm bg-accent" />}
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 py-2" aria-label="Thinking">
-            {[0, 1, 2].map((i) => <span key={i} className="h-1.5 w-1.5 animate-blink rounded-full bg-muted" style={{ animationDelay: `${i * 0.2}s` }} />)}
+          <div role="status" className="flex items-center gap-1.5 py-2">
+            {[0, 1, 2].map((i) => <span key={i} aria-hidden="true" className="h-1.5 w-1.5 animate-blink rounded-full bg-muted" style={{ animationDelay: `${i * 0.2}s` }} />)}
             <span className="ml-2 text-xs text-muted">Analysing…</span>
           </div>
         )}
