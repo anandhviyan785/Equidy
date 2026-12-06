@@ -11,6 +11,7 @@ beforeEach(() => {
   process.env.FINNHUB_API_KEY = "fh-test";
 });
 afterEach(() => {
+  vi.useRealTimers();
   fetchMock.mockReset();
   vi.unstubAllGlobals();
   delete process.env.FINNHUB_API_KEY;
@@ -158,6 +159,5 @@ describe("getCompanyIntel", () => {
     await getCompanyIntel("AAA");
 
     expect(fetchMock.mock.calls.length).toBeGreaterThan(calls);
-    vi.useRealTimers();
   });
 });
