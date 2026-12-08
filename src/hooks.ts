@@ -42,10 +42,12 @@ export function useLiveTicks() {
   }, [enabled, tick]);
 }
 
-export function useMediaQuery(q: string) {
-  const [m, setM] = useState(() => typeof window !== "undefined" && window.matchMedia(q).matches);
+export function useMediaQuery(q: string): boolean {
+  // matchMedia is missing in some embedded webviews and test DOMs; treat the query as unmatched there.
+  const [m, setM] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(q).matches);
   useEffect(() => {
-    const mq = window.matchMedia(q);
+    const mq = window.matchMedia?.(q);
+    if (!mq) return;
     const on = () => setM(mq.matches);
     on();
     mq.addEventListener("change", on);
