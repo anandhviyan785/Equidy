@@ -24,6 +24,7 @@ export class DataError extends Error {
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const stripNul = (s: string): string => s.replaceAll("\u0000", "");
 
 /**
  * The session cookie is shared by every tab, so a tab still showing another account must not save into this one.
@@ -54,7 +55,14 @@ export function parseUserData(input: unknown): UserData {
   assertWithinLimit(watchlist, MAX_WATCHLIST, "watchlist symbols");
   const raw: UserData = { portfolio: { holdings, watchlist }, chats, settings, updatedAt };
   // Postgres JSONB rejects NUL characters, which would make every later sync of this document fail.
-  const doc = JSON.parse(JSON.stringify(raw), (_key, value) => (typeof value === "string" ? value.replaceAll("\u0000", "") : value)) as UserData;
+  // The reviver only sees values, so object keys are rebuilt here too (JSONB rejects NUL in keys as well).
+  const doc = JSON.parse(JSON.stringify(raw), (_key, value: unknown) => {
+    if (typeof value === "string") return stripNul(value);
+    if (isObject(value)) {
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [stripNul(k), v]));
+    }
+    return value;
+  }) as UserData;
   if (Buffer.byteLength(JSON.stringify(doc)) > MAX_DATA_BYTES) throw new DataError("Your saved data is too large to sync. Delete some old conversations and try again.", 413);
   return doc;
 }

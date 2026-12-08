@@ -74,6 +74,13 @@ describe("parseUserData NUL handling", () => {
     expect(JSON.stringify(d.chats)).not.toContain("\u0000");
     expect(JSON.stringify(d.chats)).toContain("ab");
   });
+
+  it("removes NUL characters from object keys too", async () => {
+    const { parseUserData } = await import("../server/userdata");
+    const d = parseUserData({ settings: { "a\u0000b": 1, nested: { "x\u0000": "y\u0000" } }, updatedAt: 1 });
+    expect(JSON.stringify(d.settings)).not.toContain("\\u0000");
+    expect(d.settings).toEqual({ ab: 1, nested: { x: "y" } });
+  });
 });
 
 describe("deleted-account sessions", () => {
