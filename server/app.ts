@@ -66,7 +66,16 @@ app.use(express.json({ limit: "4mb" }));
 app.use("/api/auth", authRouter);
 app.use("/api", apiRouter);
 
-app.post("/api/title", requireAuth, throttle("title", 30), asyncHandler(async (req, res) => {
+// Daily ceilings bound what one account, or many throwaway accounts behind one address, can spend on AI.
+const DAY_MS = 86_400_000;
+const DAILY_LIMIT_MESSAGE = "You've reached today's message limit. Please try again tomorrow.";
+const chatPerAccountDaily = throttle("chat-day", envNumber("CHAT_DAILY_LIMIT", 300), DAY_MS, { message: DAILY_LIMIT_MESSAGE });
+const chatPerIpDaily = throttle("chat-day-ip", envNumber("CHAT_DAILY_LIMIT_PER_IP", 1000), DAY_MS, { byIp: true, message: DAILY_LIMIT_MESSAGE });
+// Titles also call the AI, so they get their own daily ceilings (kept separate so naming a chat never eats chat quota).
+const titlePerAccountDaily = throttle("title-day", envNumber("TITLE_DAILY_LIMIT", 300), DAY_MS);
+const titlePerIpDaily = throttle("title-day-ip", envNumber("TITLE_DAILY_LIMIT_PER_IP", 1000), DAY_MS, { byIp: true });
+
+app.post("/api/title", requireAuth, throttle("title", 30), titlePerAccountDaily, titlePerIpDaily, asyncHandler(async (req, res) => {
   if (!hasKey) return void res.status(503).json({ error: NOT_CONFIGURED });
   const body = parseBody(titleBody, req.body);
   if (!body) return void res.status(400).json({ error: "No messages to summarise." });
@@ -92,12 +101,6 @@ app.post("/api/title", requireAuth, throttle("title", 30), asyncHandler(async (r
     res.status(502).json({ error: "Couldn't create a title." });
   }
 }));
-
-// Daily ceilings bound what one account, or many throwaway accounts behind one address, can spend on AI.
-const DAY_MS = 86_400_000;
-const DAILY_LIMIT_MESSAGE = "You've reached today's message limit. Please try again tomorrow.";
-const chatPerAccountDaily = throttle("chat-day", envNumber("CHAT_DAILY_LIMIT", 300), DAY_MS, { message: DAILY_LIMIT_MESSAGE });
-const chatPerIpDaily = throttle("chat-day-ip", envNumber("CHAT_DAILY_LIMIT_PER_IP", 1000), DAY_MS, { byIp: true, message: DAILY_LIMIT_MESSAGE });
 
 app.post("/api/chat", requireAuth, throttle("chat", 20), chatPerAccountDaily, chatPerIpDaily, asyncHandler(async (req, res) => {
   if (!hasKey) {
