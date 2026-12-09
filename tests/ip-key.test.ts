@@ -10,6 +10,11 @@ describe("ipKey", () => {
     expect(ipKey("::ffff:203.0.113.9")).toBe("203.0.113.9");
   });
 
+  it("unwraps the hex form of IPv4-mapped IPv6 to the same key as the dotted form", () => {
+    expect(ipKey("::ffff:cb00:7109")).toBe("203.0.113.9");
+    expect(ipKey("::ffff:102:304")).toBe("1.2.3.4");
+  });
+
   it("groups addresses in the same IPv6 /64 together", () => {
     expect(ipKey("2001:db8:1:2:aaaa:bbbb:cccc:dddd")).toBe(ipKey("2001:0db8:0001:0002::1"));
     expect(ipKey("2001:db8:1:2::1")).toBe("2001:db8:1:2::/64");
