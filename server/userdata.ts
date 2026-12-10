@@ -82,9 +82,13 @@ export async function loadUserData(userId: string): Promise<UserData | null> {
   return { portfolio: row.portfolio, chats: row.chats, settings: row.settings, updatedAt: Number(row.client_updated_at) || 0 };
 }
 
-/** True when this identity has synced anything. False without a database. */
+/**
+ * True when this identity has holdings or conversations of its own. A bare record doesn't count: the first
+ * sign-in syncs one even when empty. False without a database.
+ */
 export async function hasUserData(userId: string): Promise<boolean> {
-  return syncEnabled() && (await loadUserData(userId)) !== null;
+  const data = syncEnabled() ? await loadUserData(userId) : null;
+  return !!data && ((data.portfolio?.holdings?.length ?? 0) > 0 || (data.chats?.length ?? 0) > 0);
 }
 
 export async function saveUserData(userId: string, data: UserData): Promise<void> {
