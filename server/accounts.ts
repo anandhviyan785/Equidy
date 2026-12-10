@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { promisify } from "node:util";
 import { db, dbEnabled } from "./db.js";
 import { redis, withRedisTimeout } from "./redis.js";
-import { devAccountsEnabled, devDelete, devFindByEmail, devInsert, devUpdatePassword } from "./devAccounts.js";
+import { devAccountsEnabled, devDelete, devFindByEmail, devInsert, devIsEmailProven, devMarkEmailProven, devUpdatePassword } from "./devAccounts.js";
 
 // Email + password accounts stored in Postgres (e.g. Neon, added from Vercel → Storage).
 // Enabled when DATABASE_URL (or POSTGRES_URL, set by Vercel's Postgres integrations) is present.
@@ -172,6 +172,29 @@ export async function rateLimit(key: string, max = 10, windowMs = 10 * 60_000): 
     }
   }
   rateLimitInMemory(key, max, windowMs);
+}
+
+// Added after the table shipped. Kept out of ensureTable so ordinary sign-in never depends on this migration.
+let verifiedColumn: Promise<void> | null = null;
+function ensureVerifiedColumn() {
+  verifiedColumn ??= ensureTable()
+    .then(() => db()`ALTER TABLE equidy_users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ`)
+    .then(() => undefined).catch((e) => { verifiedColumn = null; throw e; });
+  return verifiedColumn;
+}
+
+/** True once the account's owner has proven they control its email address. */
+export async function isEmailProven(id: string): Promise<boolean> {
+  if (!dbEnabled()) return devAccountsEnabled() && (await devIsEmailProven(id));
+  await ensureVerifiedColumn();
+  const rows = (await db()`SELECT 1 FROM equidy_users WHERE id = ${id} AND email_verified_at IS NOT NULL`) as unknown[];
+  return rows.length > 0;
+}
+
+export async function markEmailProven(id: string): Promise<void> {
+  if (!dbEnabled()) return void (devAccountsEnabled() && (await devMarkEmailProven(id)));
+  await ensureVerifiedColumn();
+  await db()`UPDATE equidy_users SET email_verified_at = now() WHERE id = ${id}`;
 }
 
 /** Permanently removes an email account. */

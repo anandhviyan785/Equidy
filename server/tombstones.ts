@@ -43,6 +43,14 @@ export async function revokeSessionsBefore(userId: string, at: number): Promise<
     ON CONFLICT (user_id) DO UPDATE SET reset_at = EXCLUDED.reset_at`;
 }
 
+/** True when this user's sessions were ever ended by a password reset or by linking a verified provider email. */
+export async function hasSessionReset(userId: string): Promise<boolean> {
+  if (!dbEnabled()) return false;
+  await ensureResetTable();
+  const rows = (await db()`SELECT 1 FROM equidy_session_resets WHERE user_id = ${userId}`) as unknown[];
+  return rows.length > 0;
+}
+
 /** True when the user was deleted, or reset their password, at or after the moment this session was issued. */
 export async function isSessionRevoked(userId: string, issuedAt: number): Promise<boolean> {
   if (!dbEnabled()) return false;

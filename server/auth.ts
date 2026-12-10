@@ -1,7 +1,7 @@
 import express, { type Request, type Response, type NextFunction } from "express";
 import crypto from "node:crypto";
 import { Apple, Google, MicrosoftEntraId, OAuth2RequestError, decodeIdToken, generateCodeVerifier, generateState } from "arctic";
-import { AccountError, accountsEnabled, createAccount, deleteAccount, findAccount, normalizeEmail, rateLimit, setPassword, verifyAccount, type Account } from "./accounts.js";
+import { AccountError, accountsEnabled, createAccount, deleteAccount, findAccount, normalizeEmail, rateLimit, setPassword, verifyAccount, type Account, isEmailProven, markEmailProven } from "./accounts.js";
 import { passwordResetAvailable, requestPasswordReset, resetPassword } from "./passwordReset.js";
 import { linkOAuthUser } from "./oauthLink.js";
 import { appUrl, getEnv } from "./env.js";
@@ -11,7 +11,7 @@ import { sendWelcomeEmail } from "./email.js";
 import { reportError } from "./monitoring.js";
 import { asyncHandler } from "./async.js";
 import { accountBody, parseBody, tokenBody } from "./schemas.js";
-import { isSessionRevoked, markUserDeleted, revokeSessionsBefore } from "./tombstones.js";
+import { hasSessionReset, isSessionRevoked, markUserDeleted, revokeSessionsBefore } from "./tombstones.js";
 import { ipKey } from "./ipKey.js";
 
 // Sign-in: email + password accounts (stored in Postgres, see accounts.ts) and OAuth with
@@ -446,10 +446,16 @@ async function handleCallback(req: Request, res: Response) {
  * Called when a verified provider email is about to be linked to an existing email account. Sign-up never verified
  * that address, so a pre-planted password or session could belong to someone else: replace the password with a
  * random one (the real owner can set a new one via "Forgot password") and end all existing sessions.
+ *
+ * Only needed once. Repeating it on every sign-in would keep wiping the owner's own password and signing out their
+ * other devices. A recorded session reset (an earlier link, or a password reset by email) also counts as proof.
  */
-async function secureLinkedAccount(account: { id: string }): Promise<void> {
+export async function secureLinkedAccount(account: { id: string }): Promise<void> {
+  if (await isEmailProven(account.id)) return;
+  if (await hasSessionReset(`email:${account.id}`)) return markEmailProven(account.id);
   await setPassword(account.id, crypto.randomBytes(32).toString("hex"));
   await revokeSessionsBefore(`email:${account.id}`, Date.now() - 1);
+  await markEmailProven(account.id);
 }
 
 authRouter.get("/:provider/callback", asyncHandler(handleCallback));

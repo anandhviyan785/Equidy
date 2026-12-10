@@ -10,6 +10,7 @@ export interface StoredAccount {
   email: string;
   name: string;
   password_hash: string;
+  email_verified?: boolean;
 }
 
 const FILE = path.resolve(process.cwd(), ".data", "accounts.json");
@@ -61,6 +62,11 @@ export const devUpdatePassword = (id: string, passwordHash: string) =>
     await save(all.map((a) => (a.id === id ? updated : a)));
     return updated;
   });
+
+export const devIsEmailProven = async (id: string) => (await load()).some((a) => a.id === id && a.email_verified === true);
+
+export const devMarkEmailProven = (id: string) =>
+  exclusive(async () => save((await load()).map((a) => (a.id === id ? { ...a, email_verified: true } : a))));
 
 export const devDelete =(id: string) =>
   exclusive(async () => save((await load()).filter((a) => a.id !== id)));
