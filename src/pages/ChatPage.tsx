@@ -216,6 +216,7 @@ function Message({ m, streaming, canRegenerate, onRegenerate }: { m: ChatMessage
     // Replies are plain text on the page; only the user's messages sit in a box.
     <article className="group relative animate-fade-up">
       <span className="sr-only">Equidy replied:</span>
+      <span role="status" className="sr-only">{copied ? "Copied" : ""}</span>
       <div className="min-w-0">
         {!m.content && !streaming ? (
           <p className="py-2 text-sm text-muted">No reply — it was stopped or interrupted.</p>
