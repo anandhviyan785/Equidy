@@ -27,6 +27,7 @@ export function loadAuth(): Promise<AuthInfo> {
     })
     .catch((e: unknown) => {
       console.warn("[equidy] auth session check failed:", e instanceof Error ? e.message : e);
+      infoPromise = null; // one slow or failed check must not mean "offline" until reload
       return { online: false, accounts: false, passwordReset: false, clerk: false, providers: NONE };
     })
     .finally(() => useAuth.getState().setChecked(true));
