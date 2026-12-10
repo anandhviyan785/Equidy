@@ -24,7 +24,8 @@ export class DataError extends Error {
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const stripNul = (s: string): string => s.replaceAll("\u0000", "");
+// NUL and unpaired surrogates (e.g. an emoji cut in half) are both rejected by Postgres JSONB.
+const cleanText = (s: string): string => s.replaceAll("\u0000", "").replace(/\p{Surrogate}/gu, "\uFFFD");
 
 /**
  * The session cookie is shared by every tab, so a tab still showing another account must not save into this one.
@@ -57,9 +58,9 @@ export function parseUserData(input: unknown): UserData {
   // Postgres JSONB rejects NUL characters, which would make every later sync of this document fail.
   // The reviver only sees values, so object keys are rebuilt here too (JSONB rejects NUL in keys as well).
   const doc = JSON.parse(JSON.stringify(raw), (_key, value: unknown) => {
-    if (typeof value === "string") return stripNul(value);
+    if (typeof value === "string") return cleanText(value);
     if (isObject(value)) {
-      return Object.fromEntries(Object.entries(value).map(([k, v]) => [stripNul(k), v]));
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [cleanText(k), v]));
     }
     return value;
   }) as UserData;

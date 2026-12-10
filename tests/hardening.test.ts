@@ -68,6 +68,12 @@ describe("sanitizeHeadline", () => {
 });
 
 describe("parseUserData NUL handling", () => {
+  it("replaces half an emoji, which JSONB rejects, and keeps whole ones", async () => {
+    const { parseUserData } = await import("../server/userdata");
+    const doc = parseUserData({ settings: { "k\udc00": "cut \ud83d", ok: "fine \ud83d\ude00" } });
+    expect(doc.settings).toEqual({ "k\uFFFD": "cut \uFFFD", ok: "fine \ud83d\ude00" });
+  });
+
   it("removes NUL characters that Postgres JSONB would reject", async () => {
     const { parseUserData } = await import("../server/userdata");
     const d = parseUserData({ chats: [{ id: "c", messages: [{ text: "a\u0000b" }] }], updatedAt: 1 });
