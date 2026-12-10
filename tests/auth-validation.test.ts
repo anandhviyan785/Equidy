@@ -43,8 +43,8 @@ describe("linkOAuthUser", () => {
     expect(await linkOAuthUser(google, true, async () => null)).toBe(google);
   });
 
-  it("keeps the Google identity when the account lookup fails", async () => {
-    expect(await linkOAuthUser(google, true, async () => { throw new Error("db down"); })).toBe(google);
+  it("fails the sign-in when the account lookup fails, rather than switching accounts", async () => {
+    await expect(linkOAuthUser(google, true, async () => { throw new Error("db down"); })).rejects.toThrow("db down");
   });
 
   it("secures the existing account before linking it", async () => {
@@ -54,7 +54,7 @@ describe("linkOAuthUser", () => {
     expect(user.id).toBe("email:abc");
   });
 
-  it("does not link when securing the account fails", async () => {
-    expect(await linkOAuthUser(google, true, async () => account, async () => { throw new Error("db down"); })).toBe(google);
+  it("fails the sign-in when securing the account fails", async () => {
+    await expect(linkOAuthUser(google, true, async () => account, async () => { throw new Error("db down"); })).rejects.toThrow("db down");
   });
 });

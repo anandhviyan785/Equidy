@@ -437,6 +437,7 @@ async function handleCallback(req: Request, res: Response) {
     res.redirect(`${APP_URL}/`);
   } catch (err) {
     console.error(`[equidy] ${p} sign-in failed:`, err instanceof OAuth2RequestError ? `${err.code} ${err.description ?? ""}` : err);
+    void reportError(err, `GET /api/auth/${p}/callback`);
     fail(res, "We couldn't complete sign-in. Please try again.");
   }
 }
