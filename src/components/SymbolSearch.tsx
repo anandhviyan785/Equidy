@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { SECURITIES, type Security } from "@/data/securities";
 import { useMarket } from "@/store";
@@ -10,6 +10,7 @@ export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticke
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const prices = useMarket((s) => s.prices);
+  const listId = useId();
   const results = useMemo(() => {
     const t = q.trim().toLowerCase();
     return SECURITIES.filter((s) => !exclude.includes(s.symbol))
@@ -24,7 +25,11 @@ export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticke
   };
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      // Close only when focus leaves the whole widget, so Tab can move into the results.
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false); }}
+    >
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
       <input
         autoFocus={autoFocus}
@@ -32,26 +37,37 @@ export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticke
         placeholder={placeholder}
         value={q}
         onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
         onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, results.length - 1)); }
           if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
-          if (e.key === "Enter" && results[hi]) { e.preventDefault(); pick(results[hi]); }
+          // After a pick the list is closed but focus stays here; Enter must not add another symbol.
+          if (e.key === "Enter" && open && results[hi]) { e.preventDefault(); pick(results[hi]); }
+          // Close the list first, without also closing a surrounding dialog.
+          if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); }
         }}
         role="combobox"
         aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={open && results[hi] ? `${listId}-${hi}` : undefined}
+        aria-autocomplete="list"
+        aria-label={placeholder.replace("…", "")}
       />
       {open && q.trim() && results.length === 0 && (
         <div className="card glass glass-thick absolute z-30 mt-1.5 w-full px-3.5 py-3 text-sm text-muted">No stocks match "{q.trim()}".</div>
       )}
       {open && results.length > 0 && (
-        <ul className="card glass glass-thick absolute z-30 mt-1.5 max-h-72 w-full overflow-y-auto p-1">
+        <ul id={listId} role="listbox" className="card glass glass-thick absolute z-30 mt-1.5 max-h-72 w-full overflow-y-auto p-1">
           {results.map((s, i) => {
             const p = prices[s.symbol];
             return (
-              <li key={s.symbol}>
+              <li key={s.symbol} role="presentation">
                 <button
+                  type="button"
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === hi}
+                  onFocus={() => setHi(i)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(s)}
                   onMouseEnter={() => setHi(i)}
