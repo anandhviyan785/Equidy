@@ -187,6 +187,8 @@ function HoldingForm({ state, onDone }: { state: { mode: "add" } | { mode: "edit
   const [sec, setSec] = useState<Security | null>(edit ? BY_SYMBOL[edit.symbol] : null);
   const [shares, setShares] = useState(edit ? String(edit.shares) : "");
   const [cost, setCost] = useState(edit ? String(edit.costBasis) : "");
+  // The dialog focuses the search on open; only "Change" needs the search to focus itself.
+  const [changing, setChanging] = useState(false);
   const valid = sec && Number(shares) > 0 && Number(cost) > 0;
 
   return (
@@ -206,10 +208,10 @@ function HoldingForm({ state, onDone }: { state: { mode: "add" } | { mode: "edit
           {sec ? (
             <div className="flex items-center justify-between rounded-xl border border-line bg-elevated px-3 py-2 text-sm">
               <span><span className="font-mono font-semibold">{sec.symbol}</span> <span className="text-muted">· {sec.name}</span></span>
-              <button type="button" className="text-xs text-accent" onClick={() => setSec(null)}>Change</button>
+              <button type="button" className="text-xs text-accent" onClick={() => { setChanging(true); setSec(null); }}>Change</button>
             </div>
           ) : (
-            <SymbolSearch onPick={(s) => { setSec(s); setCost(prices[s.symbol].price.toFixed(2)); }} />
+            <SymbolSearch autoFocus={changing} onPick={(s) => { setSec(s); setCost(prices[s.symbol].price.toFixed(2)); }} />
           )}
         </div>
       )}
