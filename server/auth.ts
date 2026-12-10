@@ -5,7 +5,7 @@ import { AccountError, accountsEnabled, createAccount, deleteAccount, findAccoun
 import { passwordResetAvailable, requestPasswordReset, resetPassword } from "./passwordReset.js";
 import { linkOAuthUser } from "./oauthLink.js";
 import { appUrl, getEnv } from "./env.js";
-import { deleteUserData } from "./userdata.js";
+import { deleteUserData, hasUserData } from "./userdata.js";
 import { clerkEnabled, deleteClerkUser, verifyClerkUser } from "./clerk.js";
 import { sendWelcomeEmail } from "./email.js";
 import { reportError } from "./monitoring.js";
@@ -432,7 +432,11 @@ async function handleCallback(req: Request, res: Response) {
     }
     // Google and Apple say whether they verified the address; only then is it matched to an existing email account.
     const verified = (p === "google" || p === "apple") && (claims.email_verified === true || claims.email_verified === "true");
-    const user = accountsEnabled() ? await linkOAuthUser(userFrom(p, claims, appleName), verified, findAccount, secureLinkedAccount) : userFrom(p, claims, appleName);
+    const provided = userFrom(p, claims, appleName);
+    // Anyone can sign up with an address they don't own and fill that account. Until the owner has proven the
+    // address, never move a provider identity that has its own saved data into it.
+    const wouldHideData = async (account: { id: string }) => !(await isOwnerProven(account.id)) && (await hasUserData(provided.id));
+    const user = accountsEnabled() ? await linkOAuthUser(provided, verified, findAccount, secureLinkedAccount, wouldHideData) : provided;
     startSession(res, user);
     res.redirect(`${APP_URL}/`);
   } catch (err) {
@@ -441,6 +445,8 @@ async function handleCallback(req: Request, res: Response) {
     fail(res, "We couldn't complete sign-in. Please try again.");
   }
 }
+
+const isOwnerProven = async (id: string) => (await isEmailProven(id)) || (await hasSessionReset(`email:${id}`));
 
 /**
  * Called when a verified provider email is about to be linked to an existing email account. Sign-up never verified
@@ -451,8 +457,7 @@ async function handleCallback(req: Request, res: Response) {
  * other devices. A recorded session reset (an earlier link, or a password reset by email) also counts as proof.
  */
 export async function secureLinkedAccount(account: { id: string }): Promise<void> {
-  if (await isEmailProven(account.id)) return;
-  if (await hasSessionReset(`email:${account.id}`)) return markEmailProven(account.id);
+  if (await isOwnerProven(account.id)) return;
   await setPassword(account.id, crypto.randomBytes(32).toString("hex"));
   await revokeSessionsBefore(`email:${account.id}`, Date.now() - 1);
   await markEmailProven(account.id);

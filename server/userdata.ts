@@ -81,6 +81,11 @@ export async function loadUserData(userId: string): Promise<UserData | null> {
   return { portfolio: row.portfolio, chats: row.chats, settings: row.settings, updatedAt: Number(row.client_updated_at) || 0 };
 }
 
+/** True when this identity has synced anything. False without a database. */
+export async function hasUserData(userId: string): Promise<boolean> {
+  return syncEnabled() && (await loadUserData(userId)) !== null;
+}
+
 export async function saveUserData(userId: string, data: UserData): Promise<void> {
   await ensureSchema();
   await db()`

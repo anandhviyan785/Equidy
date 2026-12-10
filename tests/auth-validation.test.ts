@@ -54,6 +54,13 @@ describe("linkOAuthUser", () => {
     expect(user.id).toBe("email:abc");
   });
 
+  it("keeps the provider identity, untouched, when linking would hide its data", async () => {
+    const calls: string[] = [];
+    const user = await linkOAuthUser(google, true, async () => account, async (a) => { calls.push(a.id); }, async () => true);
+    expect(user).toBe(google);
+    expect(calls).toEqual([]);
+  });
+
   it("fails the sign-in when securing the account fails", async () => {
     await expect(linkOAuthUser(google, true, async () => account, async () => { throw new Error("db down"); })).rejects.toThrow("db down");
   });
