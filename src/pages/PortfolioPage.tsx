@@ -163,7 +163,7 @@ function Row({ r, onEdit, onDelete }: { r: PositionView; onEdit: () => void; onD
         <div className="ml-auto mt-1 h-1 w-16 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-accent" style={{ width: `${r.weight * 100}%` }} /></div>
       </td>
       <td className="px-4 py-3 text-right">
-        <div className="flex justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 max-lg:opacity-100">
+        <div className="flex justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-100">
           <button className="btn-ghost p-1.5" onClick={onEdit} aria-label={`Edit ${r.symbol}`}><Pencil className="h-3.5 w-3.5" /></button>
           <button className="btn-ghost p-1.5 hover:text-down" onClick={onDelete} aria-label={`Remove ${r.symbol}`}><Trash2 className="h-3.5 w-3.5" /></button>
         </div>
