@@ -45,6 +45,10 @@ describe("password reset", () => {
     expect(j.passwordReset).toBe(true);
   });
 
+  it("rejects an email sent as an array, which would dodge the per-email limit", async () => {
+    expect((await post("/api/auth/forgot", { email: ["nobody@example.com"] })).status).toBe(400);
+  });
+
   it("answers the same way for unknown emails and sends nothing", async () => {
     const res = await post("/api/auth/forgot", { email: "nobody@example.com" });
     expect(res.status).toBe(200);

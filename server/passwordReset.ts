@@ -83,7 +83,8 @@ const store = (): TokenStore => (dbEnabled() ? dbStore : memoryStore);
 export const passwordResetAvailable = () => accountsEnabled() && (emailEnabled() || (devAccountsEnabled() && !dbEnabled()));
 
 function validEmail(input: unknown): string {
-  const email = normalizeEmail(String(input ?? ""));
+  // Strings only: coercing ["a@b.co"] into an address would slip past the per-email reset limit.
+  const email = normalizeEmail(typeof input === "string" ? input : "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > MAX_EMAIL_LENGTH) throw new AccountError("Enter a valid email address.");
   return email;
 }
