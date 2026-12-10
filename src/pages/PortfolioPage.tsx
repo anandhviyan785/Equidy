@@ -216,13 +216,16 @@ function HoldingForm({ state, onDone }: { state: { mode: "add" } | { mode: "edit
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="label mb-1.5 block" htmlFor="shares">Shares</label>
-          <input id="shares" className="input num" inputMode="decimal" value={shares} onChange={(e) => setShares(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" />
+          <input id="shares" className="input num" inputMode="decimal" value={shares} onChange={(e) => setShares(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" />
         </div>
         <div>
           <label className="label mb-1.5 block" htmlFor="cost">Avg cost / share</label>
-          <input id="cost" className="input num" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" />
+          <input id="cost" className="input num" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0.00" />
         </div>
       </div>
+      {(shares.includes(",") || cost.includes(",")) && (
+        <p role="alert" className="text-xs text-down">Use a dot for decimals and no commas, for example 1250.5.</p>
+      )}
       {valid && sec && (
         <div className="rounded-xl bg-elevated px-3 py-2.5 text-xs text-muted">
           Position value <span className="num font-medium text-fg">{money(Number(shares) * prices[sec.symbol].price)}</span> · cost{" "}
