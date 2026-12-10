@@ -209,7 +209,7 @@ function HoldingForm({ state, onDone }: { state: { mode: "add" } | { mode: "edit
               <button type="button" className="text-xs text-accent" onClick={() => setSec(null)}>Change</button>
             </div>
           ) : (
-            <SymbolSearch autoFocus onPick={(s) => { setSec(s); setCost(prices[s.symbol].price.toFixed(2)); }} />
+            <SymbolSearch onPick={(s) => { setSec(s); setCost(prices[s.symbol].price.toFixed(2)); }} />
           )}
         </div>
       )}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, useId } from "react";
 import { X, TrendingUp, TrendingDown } from "lucide-react";
 import { cn, pct, tone } from "@/lib/format";
 import wordmarkUrl from "@/assets/wordmark.png";
@@ -79,24 +79,43 @@ export function Segmented<T extends string>({ value, options, onChange, size = "
   );
 }
 
+const FOCUSABLE = "a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex='-1'])";
+
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   const closeRef = useRef(onClose);
   closeRef.current = onClose; // callers pass inline handlers; keep the latest without re-running the effect
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    const dialog = ref.current;
+    const opener = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return closeRef.current();
+      if (e.key !== "Tab" || !dialog) return;
+      // Keep Tab inside the dialog.
+      const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const first = items[0];
+      const last = items[items.length - 1];
+      const inside = dialog.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first?.focus(); }
+    };
     window.addEventListener("keydown", onKey);
-    ref.current?.querySelector<HTMLElement>("input,select,button")?.focus();
-    return () => window.removeEventListener("keydown", onKey);
+    // A form field if there is one, otherwise the first button (Close).
+    (dialog?.querySelector<HTMLElement>("input,select,textarea") ?? dialog?.querySelector<HTMLElement>("button"))?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      opener?.focus();
+    };
   }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/35" onClick={onClose} />
-      <div ref={ref} role="dialog" aria-modal className="card relative w-full max-w-md p-5 animate-fade-up">
+      <div ref={ref} role="dialog" aria-modal aria-labelledby={titleId} className="card relative w-full max-w-md p-5 animate-fade-up">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold">{title}</h2>
+          <h2 id={titleId} className="text-base font-semibold">{title}</h2>
           <button className="btn-ghost -mr-2 p-1.5" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>
         </div>
         {children}
