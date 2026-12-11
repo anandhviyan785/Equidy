@@ -79,7 +79,7 @@ export function PortfolioPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button className={cn("chip transition-colors", compare && "border-accent/50 text-fg")} onClick={() => setCompare((c) => !c)}>vs S&P 500</button>
+                  <button className={cn("chip transition-colors", compare && "border-accent/50 text-fg")} aria-pressed={compare} onClick={() => setCompare((c) => !c)}>vs S&P 500</button>
                   <Segmented value={range} options={RANGES.filter((r) => r !== "1D")} onChange={setRange} size="xs" />
                 </div>
               </div>
