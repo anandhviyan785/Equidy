@@ -1,4 +1,4 @@
-import { db, dbEnabled, ensureSchema } from "./db.js";
+import { db, dbEnabled, ensureRevisionColumns, ensureSchema } from "./db.js";
 
 // Per-user app data (portfolio, watchlist, conversations, settings) kept in Postgres so it follows
 // the person across devices. Stored as JSON documents in the equidy_user_data table.
@@ -13,6 +13,8 @@ export interface UserData {
   chats: unknown[];
   settings: Record<string, unknown>;
   updatedAt: number;
+  /** Server save counter, so a stale copy can't replace a newer one. */
+  revision?: number;
 }
 
 export const syncEnabled = () => dbEnabled();
@@ -35,6 +37,20 @@ export function assertSameOwner(input: unknown, userId: string): void {
   if (isObject(input) && typeof input.owner === "string" && input.owner !== userId) {
     throw new DataError("You're signed in to a different account in another tab. Reload this page.", 409);
   }
+}
+
+export interface SaveBase {
+  /** The cloud revision the browser's copy was built on. */
+  revision: number;
+  /** Identifies the tab that is saving. */
+  writer: string | null;
+}
+
+/** Older cached clients send no revision and are saved unconditionally. */
+export function parseSaveBase(input: unknown): SaveBase | null {
+  if (!isObject(input) || typeof input.baseRevision !== "number" || !Number.isSafeInteger(input.baseRevision) || input.baseRevision < 0) return null;
+  const writer = typeof input.writer === "string" && input.writer.length > 0 && input.writer.length <= 64 ? cleanText(input.writer) : null;
+  return { revision: input.baseRevision, writer };
 }
 
 function assertWithinLimit(items: unknown[], max: number, label: string): void {
@@ -73,13 +89,14 @@ interface Row {
   chats: unknown[];
   settings: Record<string, unknown>;
   client_updated_at: number | string; // BIGINT arrives as a string
+  revision: number | string;
 }
 
 export async function loadUserData(userId: string): Promise<UserData | null> {
-  await ensureSchema();
-  const [row] = (await db()`SELECT portfolio, chats, settings, client_updated_at FROM equidy_user_data WHERE user_id = ${userId}`) as Row[];
+  await ensureRevisionColumns();
+  const [row] = (await db()`SELECT portfolio, chats, settings, client_updated_at, revision FROM equidy_user_data WHERE user_id = ${userId}`) as Row[];
   if (!row) return null;
-  return { portfolio: row.portfolio, chats: row.chats, settings: row.settings, updatedAt: Number(row.client_updated_at) || 0 };
+  return { portfolio: row.portfolio, chats: row.chats, settings: row.settings, updatedAt: Number(row.client_updated_at) || 0, revision: Number(row.revision) || 0 };
 }
 
 /**
@@ -91,13 +108,23 @@ export async function hasUserData(userId: string): Promise<boolean> {
   return !!data && ((data.portfolio?.holdings?.length ?? 0) > 0 || (data.chats?.length ?? 0) > 0);
 }
 
-export async function saveUserData(userId: string, data: UserData): Promise<void> {
-  await ensureSchema();
-  await db()`
-    INSERT INTO equidy_user_data (user_id, portfolio, chats, settings, client_updated_at, updated_at)
-    VALUES (${userId}, ${JSON.stringify(data.portfolio)}::jsonb, ${JSON.stringify(data.chats)}::jsonb, ${JSON.stringify(data.settings)}::jsonb, ${Math.round(data.updatedAt)}, now())
+/**
+ * Saves the document and returns its new revision. With a base, the save is refused (412) when someone else saved
+ * since that revision. The tab that saved last may always save again, so a lost response isn't a false conflict.
+ */
+export async function saveUserData(userId: string, data: UserData, base: SaveBase | null = null): Promise<number> {
+  await ensureRevisionColumns();
+  const expected = base?.revision ?? null;
+  const writer = base?.writer ?? null;
+  const rows = (await db()`
+    INSERT INTO equidy_user_data (user_id, portfolio, chats, settings, client_updated_at, updated_at, revision, last_writer)
+    VALUES (${userId}, ${JSON.stringify(data.portfolio)}::jsonb, ${JSON.stringify(data.chats)}::jsonb, ${JSON.stringify(data.settings)}::jsonb, ${Math.round(data.updatedAt)}, now(), 1, ${writer})
     ON CONFLICT (user_id) DO UPDATE SET portfolio = EXCLUDED.portfolio, chats = EXCLUDED.chats, settings = EXCLUDED.settings,
-      client_updated_at = EXCLUDED.client_updated_at, updated_at = now()`;
+      client_updated_at = EXCLUDED.client_updated_at, updated_at = now(), revision = equidy_user_data.revision + 1, last_writer = EXCLUDED.last_writer
+      WHERE ${expected}::bigint IS NULL OR equidy_user_data.revision = ${expected}::bigint OR equidy_user_data.last_writer = ${writer}::text
+    RETURNING revision`) as { revision: number | string }[];
+  if (!rows.length) throw new DataError("Your data was changed on another device or tab. Reload this page to get the latest. Changes made here since then aren't saved.", 412);
+  return Number(rows[0].revision);
 }
 
 export async function deleteUserData(userId: string): Promise<void> {

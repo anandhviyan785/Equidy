@@ -79,3 +79,19 @@ export function ensureSchema(): Promise<void> {
   });
   return schema;
 }
+
+let revisionColumns: Promise<void> | null = null;
+
+/** Adds the save-revision columns to tables created before them. Only loading and saving need them. */
+export function ensureRevisionColumns(): Promise<void> {
+  revisionColumns ??= (async () => {
+    await ensureSchema();
+    const sql = db();
+    await sql`ALTER TABLE equidy_user_data ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 0`;
+    await sql`ALTER TABLE equidy_user_data ADD COLUMN IF NOT EXISTS last_writer TEXT`;
+  })().catch((e) => {
+    revisionColumns = null;
+    throw e;
+  });
+  return revisionColumns;
+}

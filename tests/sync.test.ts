@@ -5,7 +5,7 @@ vi.mock("../src/lib/api", () => ({ api: apiMock }));
 vi.mock("../src/lib/ai", () => ({ aiStatus: async () => ({ online, ai: true, services: online ? { sync: true } : undefined }) }));
 vi.mock("react", async (load) => ({ ...(await load<object>()), useEffect: (fn: () => () => void) => void effects.push(fn()) }));
 
-import { assertSameOwner } from "../server/userdata";
+import { assertSameOwner, parseSaveBase } from "../server/userdata";
 import { signInWithClerk, signInWithEmail } from "../src/lib/auth";
 import { syncError, syncState, useCloudSync } from "../src/lib/sync";
 import { useChats, usePortfolio, useSettings, type AuthUser } from "../src/store";
@@ -154,5 +154,67 @@ describe("cloud sync", () => {
     await vi.waitFor(() => expect(syncState()).toBe("synced"));
     expect(puts()).toEqual([]);
     expect(usePortfolio.getState().holdings).toEqual([holding]);
+  });
+});
+
+describe("saving over newer data", () => {
+  const revisioned = (updatedAt: number, revision: number) => ({ data: { ...cloud(updatedAt).data, revision } });
+
+  it("sends the revision it loaded, then the one each save returns", async () => {
+    let revision = 7;
+    apiMock.mockImplementation(async (_path, init) => (init ? { ok: true, revision: ++revision } : revisioned(5000, 7)));
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+
+    usePortfolio.setState({ watchlist: ["A"] });
+    await vi.advanceTimersByTimeAsync(2500);
+    usePortfolio.setState({ watchlist: ["B"] });
+    await vi.advanceTimersByTimeAsync(2500);
+
+    expect(puts().map((p) => p[1].body.baseRevision)).toEqual([7, 8]);
+    vi.useRealTimers();
+  });
+
+  it("stops saving and warns when another device saved first", async () => {
+    const refused = Object.assign(new Error("Your data was changed on another device or tab."), { status: 412 });
+    apiMock.mockImplementation(async (_path, init) => {
+      if (init) throw refused;
+      return revisioned(5000, 7);
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+
+    usePortfolio.setState({ watchlist: ["A"] });
+    await vi.advanceTimersByTimeAsync(2500);
+    usePortfolio.setState({ watchlist: ["B"] });
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(puts()).toHaveLength(1);
+    expect(syncError()).toContain("another device");
+    expect(stored.has("equidy.sync.modified.email:1")).toBe(false);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("takes the cloud copy on load when it moved past the one this browser was editing", async () => {
+    stored.set("equidy.sync.modified.email:1", "9000");
+    stored.set("equidy.sync.revision.email:1", "3");
+    apiMock.mockResolvedValue(revisioned(5000, 4));
+
+    useCloudSync(account(1));
+
+    await vi.waitFor(() => expect(syncError()).toContain("were replaced"));
+    expect(usePortfolio.getState().holdings).toEqual([holding]);
+    expect(puts()).toEqual([]);
+  });
+
+  it("accepts a revision and writer only when well formed", () => {
+    expect(parseSaveBase({ baseRevision: 2, writer: "abc" })).toEqual({ revision: 2, writer: "abc" });
+    expect(parseSaveBase({})).toBeNull();
+    expect(parseSaveBase({ baseRevision: -1 })).toBeNull();
+    expect(parseSaveBase({ baseRevision: "2" })).toBeNull();
   });
 });

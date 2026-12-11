@@ -26,6 +26,7 @@ interface UserData {
   chats: Conversation[];
   settings: Partial<SyncedSettings>;
   updatedAt: number;
+  revision?: number;
 }
 
 const modifiedKey = (uid: string) => `equidy.sync.modified.${uid}`;
@@ -36,9 +37,24 @@ const writeModified = (uid: string, t: number) => {
   try { localStorage.setItem(modifiedKey(uid), String(t)); } catch { /* storage unavailable */ }
 };
 
+// The cloud revision this browser's copy was last in step with.
+const revisionKey = (uid: string) => `equidy.sync.revision.${uid}`;
+const readRevision = (uid: string): number | null => {
+  try {
+    const v = localStorage.getItem(revisionKey(uid));
+    return v === null ? null : Number(v);
+  } catch { return null; }
+};
+const writeRevision = (uid: string, r: number) => {
+  try { localStorage.setItem(revisionKey(uid), String(r)); } catch { /* storage unavailable */ }
+};
+
 /** Drops this browser's last-edit time for an account whose local copy is being cleared, so the cloud copy wins. */
 export const forgetLocalEdits = (uid: string) => {
-  try { localStorage.removeItem(modifiedKey(uid)); } catch { /* storage unavailable */ }
+  try {
+    localStorage.removeItem(modifiedKey(uid));
+    localStorage.removeItem(revisionKey(uid));
+  } catch { /* storage unavailable */ }
 };
 
 function collect(updatedAt: number): UserData {
@@ -84,6 +100,7 @@ export const syncError = () => errorMessage;
 const LOAD_FAILED = "Couldn't load your saved data. Changes made now won't reach your account and will be replaced when it next loads. Reload before making changes.";
 const LOADING = "Still loading your saved data. Changes made before it arrives may be replaced.";
 const SAVE_FAILED = "Your latest changes aren't saved to your account.";
+const REPLACED = "Your account was changed on another device, so changes made here that hadn't been saved were replaced.";
 // The server explains actionable cases (too much data, signed out), so pass those on.
 const saveError = (err: unknown) => {
   const status = (err as { status?: number }).status ?? 0;
@@ -135,6 +152,10 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   const localModified = readModified(user.id);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let firstPending = 0;
+  let base = remote?.revision ?? 0;
+  const writer = Math.random().toString(36).slice(2);
+  // Set once the server says this copy is out of date: nothing more is sent from it.
+  let conflicted = false;
 
   // One save at a time, newest snapshot next, so an older document can never land after a newer one.
   let queued: (UserData & { owner: string }) | null = null;
@@ -145,11 +166,24 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
       queued = null;
       report("syncing", errorMessage); // keep any warning up until a save succeeds
       try {
-        await api("/api/data", { method: "PUT", body });
+        const res = await api<{ revision?: number } | undefined>("/api/data", { method: "PUT", body: { ...body, baseRevision: base, writer } });
+        if (typeof res?.revision === "number") {
+          base = res.revision;
+          writeRevision(user.id, base);
+        }
         if (!queued) report("synced");
       } catch (err) {
         console.warn("[equidy] cloud sync: push failed:", err);
-        report("error", saveError(err));
+        if ((err as { status?: number }).status === 412) {
+          conflicted = true;
+          queued = null;
+          if (timer) clearTimeout(timer);
+          timer = undefined;
+          forgetLocalEdits(user.id); // so that reloading takes the newer cloud copy
+          report("error", (err as Error).message);
+        } else {
+          report("error", saveError(err));
+        }
       }
     }
     sending = null;
@@ -162,17 +196,22 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     return sending;
   };
 
-  const useRemote = !!remote && remote.updatedAt >= localModified;
+  const storedRevision = readRevision(user.id);
+  // Someone saved after the copy this browser was editing, so its unsent edits must not overwrite theirs.
+  const cloudMovedOn = storedRevision !== null && (remote?.revision ?? 0) > storedRevision;
+  const useRemote = !!remote && (cloudMovedOn || remote.updatedAt >= localModified);
   if (remote && useRemote) {
+    const discarded = localModified > remote.updatedAt;
     apply(remote);
     writeModified(user.id, remote.updatedAt);
-    report("synced");
+    report(discarded ? "error" : "synced", discarded ? REPLACED : "");
   } else if (!localModified) {
     writeModified(user.id, Date.now());
   }
+  writeRevision(user.id, base);
 
   const onChange = () => {
-    if (applying) return;
+    if (applying || conflicted) return;
     const now = Date.now();
     writeModified(user.id, now);
     firstPending ||= now;
