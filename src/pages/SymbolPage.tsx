@@ -78,13 +78,14 @@ export function SymbolPage() {
             <Segmented value={range} options={RANGES} onChange={setRange} size="xs" />
           </div>
           <PriceChart data={series} intraday={range === "1D"} height={320} />
+          {range === "1D" && <p className="mt-2 text-[11px] text-muted">Simulated intraday path between the previous close and the current price.</p>}
         </div>
         <div className="card p-5">
           <div className="label mb-3">Key statistics</div>
           <dl className="divide-y divide-line text-sm">
             {[
               ["Previous close", price(p.prevClose)],
-              ["52-week range", `${price(Math.min(...yr))} – ${price(Math.max(...yr))}`],
+              [liveDays(s.symbol) >= 252 ? "52-week range" : liveDays(s.symbol) ? "52-week range (partly simulated)" : "52-week range (simulated)", `${price(Math.min(...yr))} – ${price(Math.max(...yr))}`],
               ["Market cap", s.marketCap ? `$${num(s.marketCap, 0)}B` : "—"],
               ["P/E ratio", s.pe?.toFixed(1) ?? "—"],
               ["Dividend yield", s.dividendYield ? `${s.dividendYield.toFixed(2)}%` : "—"],
