@@ -126,3 +126,13 @@ describe("daily throttle", () => {
     expect(await call()).toEqual({ status: 429, error: "Try tomorrow." });
   });
 });
+
+describe("data worth protecting on account linking", () => {
+  const doc = (watchlist: string[]) => ({ portfolio: { holdings: [], watchlist }, chats: [], settings: {}, updatedAt: 1 });
+  it("counts a changed watchlist but not an untouched or empty one", async () => {
+    const { isOwnWork } = await import("../server/userdata");
+    expect(isOwnWork(doc([]))).toBe(false);
+    expect(isOwnWork(doc(["TSLA", "AMZN", "META", "V", "XOM", "BTC"]))).toBe(false);
+    expect(isOwnWork(doc(["AAPL"]))).toBe(true);
+  });
+});

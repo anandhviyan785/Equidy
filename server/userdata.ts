@@ -104,13 +104,23 @@ export async function loadUserData(userId: string): Promise<UserData | null> {
   return { portfolio: row.portfolio, chats: row.chats, settings: row.settings, updatedAt: Number(row.client_updated_at) || 0, revision: Number(row.revision) || 0 };
 }
 
+// Matches the browser's starting watchlist (src/store), which the first sign-in uploads untouched.
+const DEFAULT_WATCH = ["TSLA", "AMZN", "META", "V", "XOM", "BTC"];
+
+/** True for holdings, conversations or a watchlist the person changed. */
+export function isOwnWork(data: UserData): boolean {
+  const watchlist = data.portfolio?.watchlist ?? [];
+  const customised = watchlist.length > 0 && watchlist.join() !== DEFAULT_WATCH.join();
+  return (data.portfolio?.holdings?.length ?? 0) > 0 || (data.chats?.length ?? 0) > 0 || customised;
+}
+
 /**
- * True when this identity has holdings or conversations of its own. A bare record doesn't count: the first
- * sign-in syncs one even when empty. False without a database.
+ * True when this identity has work of its own. A bare record doesn't count: the first sign-in syncs one even
+ * when empty. False without a database.
  */
 export async function hasUserData(userId: string): Promise<boolean> {
   const data = syncEnabled() ? await loadUserData(userId) : null;
-  return !!data && ((data.portfolio?.holdings?.length ?? 0) > 0 || (data.chats?.length ?? 0) > 0);
+  return !!data && isOwnWork(data);
 }
 
 /**
