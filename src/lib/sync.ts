@@ -28,6 +28,7 @@ interface UserData {
   settings: Partial<SyncedSettings>;
   updatedAt: number;
   revision?: number;
+  writer?: string | null;
 }
 
 const modifiedKey = (uid: string) => `equidy.sync.modified.${uid}`;
@@ -50,11 +51,21 @@ const writeRevision = (uid: string, r: number) => {
   try { localStorage.setItem(revisionKey(uid), String(r)); } catch { /* storage unavailable */ }
 };
 
+// The id of the tab in this browser that last tried to save.
+const writerKey = (uid: string) => `equidy.sync.writer.${uid}`;
+const readWriter = (uid: string) => {
+  try { return localStorage.getItem(writerKey(uid)); } catch { return null; }
+};
+const writeWriter = (uid: string, w: string) => {
+  try { localStorage.setItem(writerKey(uid), w); } catch { /* storage unavailable */ }
+};
+
 /** Drops this browser's last-edit time for an account whose local copy is being cleared, so the cloud copy wins. */
 export const forgetLocalEdits = (uid: string) => {
   try {
     localStorage.removeItem(modifiedKey(uid));
     localStorage.removeItem(revisionKey(uid));
+    localStorage.removeItem(writerKey(uid));
   } catch { /* storage unavailable */ }
 };
 
@@ -204,6 +215,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
       const body = queued;
       queued = null;
       report("syncing", errorMessage); // keep any warning up until a save succeeds
+      writeWriter(user.id, writer);
       try {
         const res = await api<{ revision?: number } | undefined>("/api/data", { method: "PUT", body: { ...body, baseRevision: base, writer } });
         if (typeof res?.revision === "number") {
@@ -240,7 +252,9 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
 
   const storedRevision = readRevision(user.id);
   // Someone saved after the copy this browser was editing, so its unsent edits must not overwrite theirs.
-  const cloudMovedOn = storedRevision !== null && (remote?.revision ?? 0) > storedRevision;
+  // A newer revision written by this browser is a save whose response never arrived, not someone else's.
+  const ownSave = !!remote?.writer && remote.writer === readWriter(user.id);
+  const cloudMovedOn = !ownSave && storedRevision !== null && (remote?.revision ?? 0) > storedRevision;
   const useRemote = !!remote && (cloudMovedOn || remote.updatedAt >= localModified);
   if (remote && useRemote) {
     const discarded = localModified > remote.updatedAt;

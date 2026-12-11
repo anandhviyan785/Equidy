@@ -15,6 +15,8 @@ export interface UserData {
   updatedAt: number;
   /** Server save counter, so a stale copy can't replace a newer one. */
   revision?: number;
+  /** The tab that saved last. */
+  writer?: string | null;
 }
 
 export const syncEnabled = () => dbEnabled();
@@ -95,13 +97,14 @@ interface Row {
   settings: Record<string, unknown>;
   client_updated_at: number | string; // BIGINT arrives as a string
   revision: number | string;
+  last_writer?: string | null;
 }
 
 export async function loadUserData(userId: string): Promise<UserData | null> {
   await ensureRevisionColumns();
-  const [row] = (await db()`SELECT portfolio, chats, settings, client_updated_at, revision FROM equidy_user_data WHERE user_id = ${userId}`) as Row[];
+  const [row] = (await db()`SELECT portfolio, chats, settings, client_updated_at, revision, last_writer FROM equidy_user_data WHERE user_id = ${userId}`) as Row[];
   if (!row) return null;
-  return { portfolio: row.portfolio, chats: row.chats, settings: row.settings, updatedAt: Number(row.client_updated_at) || 0, revision: Number(row.revision) || 0 };
+  return { portfolio: row.portfolio, chats: row.chats, settings: row.settings, updatedAt: Number(row.client_updated_at) || 0, revision: Number(row.revision) || 0, writer: row.last_writer ?? null };
 }
 
 // Matches the browser's starting watchlist (src/store), which the first sign-in uploads untouched.

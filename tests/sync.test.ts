@@ -316,3 +316,18 @@ describe("incomplete saves", () => {
     expect(() => assertCompleteDocument({ portfolio: { holdings: [], watchlist: [] }, chats: [], settings: {} })).not.toThrow();
   });
 });
+
+describe("a save whose response was lost", () => {
+  it("does not count as another device on the next load", async () => {
+    stored.set("equidy.sync.modified.email:1", "9000");
+    stored.set("equidy.sync.revision.email:1", "5");
+    stored.set("equidy.sync.writer.email:1", "mine");
+    apiMock.mockImplementation(async (_path, init) => (init ? { ok: true, revision: 7 } : { data: { ...cloud(8000).data, revision: 6, writer: "mine" } }));
+    usePortfolio.setState({ watchlist: ["LOCAL"] });
+
+    useCloudSync(account(1));
+
+    await vi.waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0][1].body).toMatchObject({ baseRevision: 6, portfolio: { watchlist: ["LOCAL"] } });
+  });
+});
