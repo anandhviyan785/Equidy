@@ -104,8 +104,8 @@ export function PortfolioPage() {
                   <tr className="border-y border-line bg-elevated/50 text-left text-xs text-muted">
                     <Th onClick={() => setSort({ key: "symbol", dir: sort.key === "symbol" ? (-sort.dir as 1 | -1) : 1 })}>Asset</Th>
                     <th className="px-4 py-2.5 text-right font-medium">Shares</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Avg cost</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Price</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Avg cost (USD)</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Price (USD)</th>
                     <Th right onClick={() => setSort({ key: "dayChangePct", dir: (-sort.dir) as 1 | -1 })}>Today</Th>
                     <Th right onClick={() => setSort({ key: "value", dir: (-sort.dir) as 1 | -1 })}>Value</Th>
                     <Th right onClick={() => setSort({ key: "pnlPct", dir: (-sort.dir) as 1 | -1 })}>P/L</Th>
@@ -221,7 +221,7 @@ function HoldingForm({ state, onDone }: { state: { mode: "add" } | { mode: "edit
           <input id="shares" className="input num" inputMode="decimal" value={shares} onChange={(e) => setShares(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" />
         </div>
         <div>
-          <label className="label mb-1.5 block" htmlFor="cost">Avg cost / share</label>
+          <label className="label mb-1.5 block" htmlFor="cost">Avg cost / share (USD)</label>
           <input id="cost" className="input num" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0.00" />
         </div>
       </div>
