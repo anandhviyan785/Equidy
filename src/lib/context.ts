@@ -7,7 +7,7 @@ import { liveDays } from "./market";
 /** A snapshot of the user's financial state, shared by the AI backend and the offline engine. */
 export function buildSnapshot() {
   const { holdings, watchlist } = usePortfolio.getState();
-  const { prices, sources } = useMarket.getState();
+  const { prices, sources, asOf } = useMarket.getState();
   const { riskFree, riskProfile, responseStyle, profile } = useSettings.getState();
   const rows = positions(holdings, prices);
   const total = summarize(rows);
@@ -21,6 +21,7 @@ export function buildSnapshot() {
     indices: INDICES.map((i) => ({ ...i, ...prices[i.symbol] })),
     prices,
     sources,
+    asOf,
     riskProfile,
     userName: profile.name.trim(),
     responseStyle,
@@ -62,8 +63,12 @@ function dataSources(s: Snapshot): string {
   const by = (src: keyof typeof SOURCE_LABEL) => live.filter(([, v]) => v === src).map(([k]) => k);
   const parts = (Object.keys(SOURCE_LABEL) as (keyof typeof SOURCE_LABEL)[]).filter((k) => by(k).length).map((k) => `${SOURCE_LABEL[k]}: ${by(k).join(", ")}`);
   const hist = live.map(([k]) => k).filter((k) => liveDays(k) > 0).map((k) => `${k} (${liveDays(k)} days)`);
+  const old = live
+    .map(([k]) => k)
+    .filter((k) => s.asOf[k] && Date.now() - s.asOf[k] > 86_400_000)
+    .map((k) => `${k} (${new Date(s.asOf[k]).toDateString()})`);
   return [
-    `\nDATA SOURCES: live prices — ${parts.join("; ")}. Every other symbol and all indices are simulated.`,
+    `\nDATA SOURCES: provider prices (latest available, may be delayed) — ${parts.join("; ")}. Every other symbol and all indices are simulated.${old.length ? ` Quoted more than a day ago: ${old.join(", ")}.` : ""}`,
     hist.length ? `Real daily history (Alpha Vantage): ${hist.join(", ")}; older history and risk statistics beyond that window are simulated.` : "Price histories and risk statistics are simulated.",
   ].join("\n");
 }

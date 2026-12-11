@@ -18,6 +18,7 @@ export function SymbolPage() {
   const p = useMarket((st) => (s ? st.prices[s.symbol] : undefined));
   const source = useMarket((st) => (s ? st.sources[s.symbol] : undefined));
   const historyVersion = useMarket((st) => st.historyVersion);
+  const asOf = useMarket((st) => (s ? st.asOf[s.symbol] : undefined));
   const { watchlist, toggleWatch, holdings, addHolding } = usePortfolio();
   const navigate = useNavigate();
   const [range, setRange] = useState<Range>("1Y");
@@ -56,7 +57,7 @@ export function SymbolPage() {
             <Change value={p.price / p.prevClose - 1} icon />
             <span className="text-xs text-muted">today</span>
           </div>
-          <div className="mt-1 text-[11px] text-muted">{sourceNote(source, liveDays(s.symbol))}</div>
+          <div className="mt-1 text-[11px] text-muted">{sourceNote(source, liveDays(s.symbol), asOf)}</div>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn-outline" onClick={() => toggleWatch(s.symbol)}>
@@ -144,8 +145,10 @@ export function SymbolPage() {
   );
 }
 
-function sourceNote(source: "alphavantage" | "finnhub" | undefined, days: number) {
-  const price = source === "finnhub" ? "Live price from Finnhub" : source === "alphavantage" ? "Price from Alpha Vantage" : "Simulated price";
+function sourceNote(source: "alphavantage" | "finnhub" | undefined, days: number, asOf?: number) {
+  // The time is shown rather than "live": a quote can be a day-old close, or stop refreshing.
+  const when = asOf ? ` as of ${new Date(asOf).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "";
+  const price = source === "finnhub" ? `Price from Finnhub${when}` : source === "alphavantage" ? `Price from Alpha Vantage${when}` : "Simulated price";
   const chart = days ? `chart uses ${days} days of real Alpha Vantage history${days < 504 ? ", earlier points simulated" : ""}` : "simulated chart";
   return `${price} · ${chart}`;
 }

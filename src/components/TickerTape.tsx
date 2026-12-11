@@ -20,7 +20,7 @@ export function TickerTape() {
         );
       })}
       <span className="ml-auto flex shrink-0 items-center gap-1.5 text-muted">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" /> {anyLive ? "Indices simulated · stock prices live" : "Simulated feed"}
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" /> {anyLive ? "Indices simulated · stock prices from market data" : "Simulated feed"}
       </span>
     </div>
   );

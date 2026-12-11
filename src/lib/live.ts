@@ -16,7 +16,7 @@ export async function services(): Promise<Services | null> {
 const REALTIME_REFRESH_MS = 60_000;
 const SLOW_REFRESH_MS = 30 * 60_000; // Alpha Vantage free tier: 25 requests a day
 
-type QuoteResponse = { quotes: Record<string, { price: number; prevClose: number; source: "alphavantage" | "finnhub" }> };
+type QuoteResponse = { quotes: Record<string, { price: number; prevClose: number; asOf?: number; source: "alphavantage" | "finnhub" }> };
 
 async function refreshQuotes(svc: Services) {
   // Without a real-time source, only ask for the symbols the user actually holds or watches.
@@ -26,8 +26,9 @@ async function refreshQuotes(svc: Services) {
   try {
     const { quotes } = await api<QuoteResponse>(`/api/market/quotes?symbols=${encodeURIComponent(symbols.join(","))}`);
     useMarket.getState().applyQuotes(quotes);
-  } catch {
-    /* keep current prices */
+  } catch (err) {
+    // Keep the current prices; each one is shown with the time it was quoted.
+    console.warn("[equidy] quote refresh failed:", err instanceof Error ? err.message : err);
   }
 }
 
@@ -43,7 +44,7 @@ export async function ensureHistory(symbol: string): Promise<void> {
     const { bars } = await api<{ bars: Bar[] | null }>(`/api/market/history/${encodeURIComponent(symbol)}`);
     if (!bars || bars.length < 2) return;
     setLiveHistory(symbol, bars);
-    useMarket.getState().applyHistory(symbol, { price: bars[bars.length - 1].close, prevClose: bars[bars.length - 2].close });
+    useMarket.getState().applyHistory(symbol, { price: bars[bars.length - 1].close, prevClose: bars[bars.length - 2].close, asOf: bars[bars.length - 1].t });
   } catch {
     historyRequested.delete(symbol); // try again next time it's needed
   }

@@ -181,11 +181,13 @@ interface MarketState {
   updatedAt: number;
   /** Where each symbol's current price came from (absent = simulated). */
   sources: Record<string, Exclude<PriceSource, "simulated">>;
+  /** When each real price was quoted (epoch ms). */
+  asOf: Record<string, number>;
   /** Bumped whenever real history arrives, so memoised charts and statistics recompute. */
   historyVersion: number;
   tick: () => void;
-  applyQuotes: (q: Record<string, { price: number; prevClose: number; source: "alphavantage" | "finnhub" }>) => void;
-  applyHistory: (symbol: string, last: { price: number; prevClose: number }) => void;
+  applyQuotes: (q: Record<string, { price: number; prevClose: number; asOf?: number; source: "alphavantage" | "finnhub" }>) => void;
+  applyHistory: (symbol: string, last: { price: number; prevClose: number; asOf?: number }) => void;
 }
 
 function initialPrices(): PriceMap {
@@ -207,23 +209,28 @@ export const useMarket = create<MarketState>()((set) => ({
   prices: initialPrices(),
   updatedAt: Date.now(),
   sources: {},
+  asOf: {},
   historyVersion: 0,
   applyQuotes: (q) =>
     set((s) => {
       if (!Object.keys(q).length) return s;
       const prices = { ...s.prices };
       const sources = { ...s.sources };
+      const asOf = { ...s.asOf };
       for (const [sym, v] of Object.entries(q)) {
         prices[sym] = { price: v.price, prevClose: v.prevClose };
         sources[sym] = v.source;
+        if (v.asOf) asOf[sym] = v.asOf;
       }
-      return { prices, sources, updatedAt: Date.now() };
+      return { prices, sources, asOf, updatedAt: Date.now() };
     }),
   // Real history without a live quote: use its last two closes so price and chart agree.
-  applyHistory: (symbol, last) =>
+  applyHistory: (symbol, { asOf, ...last }) =>
     set((s) => ({
       historyVersion: s.historyVersion + 1,
-      ...(s.sources[symbol] ? {} : { prices: { ...s.prices, [symbol]: last }, sources: { ...s.sources, [symbol]: "alphavantage" as const } }),
+      ...(s.sources[symbol]
+        ? {}
+        : { prices: { ...s.prices, [symbol]: last }, sources: { ...s.sources, [symbol]: "alphavantage" as const }, ...(asOf ? { asOf: { ...s.asOf, [symbol]: asOf } } : {}) }),
     })),
   // Simulated movement only for symbols without real data.
   tick: () =>
