@@ -102,7 +102,11 @@ export async function requestPasswordReset(emailInput: unknown): Promise<void> {
 
   if (emailEnabled()) {
     const sent = await sendPasswordResetEmail(account.email, link);
-    if (!sent) console.error("[equidy] password reset email could not be sent");
+    if (!sent) {
+      console.error("[equidy] password reset email could not be sent");
+      // The reply stays the same either way, so monitoring is the only place this shows up.
+      await reportError(new Error("password reset email could not be sent"), "password reset: email");
+    }
     return;
   }
   console.info(`[equidy] (local development) password reset link: ${link}`);
