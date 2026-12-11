@@ -69,13 +69,21 @@ export const forgetLocalEdits = (uid: string) => {
   } catch { /* storage unavailable */ }
 };
 
+const syncedSettings = (s: ReturnType<typeof useSettings.getState>): SyncedSettings => ({
+  theme: s.theme, currency: s.currency, riskFree: s.riskFree, liveTicks: s.liveTicks, responseStyle: s.responseStyle, riskProfile: s.riskProfile,
+  profile: { name: s.profile.name, email: s.profile.email },
+});
+
+/** Calls `fn` when a synced setting changes value: signing in rewrites the same profile on every page load. */
+const onSettingsChange = (fn: () => void) =>
+  useSettings.subscribe((s, prev) => JSON.stringify(syncedSettings(s)) !== JSON.stringify(syncedSettings(prev)) && fn());
+
 function collect(updatedAt: number): UserData {
   const { holdings, watchlist } = usePortfolio.getState();
-  const s = useSettings.getState();
   return {
     portfolio: { holdings, watchlist },
     chats: useChats.getState().conversations,
-    settings: { theme: s.theme, currency: s.currency, riskFree: s.riskFree, liveTicks: s.liveTicks, responseStyle: s.responseStyle, riskProfile: s.riskProfile, profile: s.profile },
+    settings: syncedSettings(useSettings.getState()),
     updatedAt,
   };
 }
@@ -167,18 +175,21 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   // Retrying is safe for reads. Edits made while the load is failing are never uploaded, so after one,
   // applying the cloud copy would silently discard it: ask for a reload instead.
   let edited = false;
-  let unwatch: (() => void)[] = [];
-  const watchEdits = () => {
-    const mark = () => { if (!applying) edited = true; };
-    unwatch = [usePortfolio.subscribe(mark), useChats.subscribe(mark), useSettings.subscribe(mark)];
-  };
+  const mark = () => { if (!applying) edited = true; };
+  // Watched from the start: the first attempt can be slow to fail.
+  const unwatch = [
+    usePortfolio.subscribe((s, prev) => (s.holdings !== prev.holdings || s.watchlist !== prev.watchlist) && mark()),
+    useChats.subscribe((s, prev) => s.conversations !== prev.conversations && mark()),
+    onSettingsChange(mark),
+  ];
+  let retried = false;
   let loaded: Loaded = "failed";
   try {
     for (let attempt = 0; ; attempt++) {
-      loaded = await load(user, attempt > 0, isCancelled, report);
+      retried = attempt > 0;
+      loaded = await load(user, retried, isCancelled, report);
       if (loaded !== "failed" || attempt >= LOAD_RETRY_MS.length) break;
       report("error", LOAD_FAILED);
-      if (!attempt) watchEdits();
       await new Promise((r) => setTimeout(r, LOAD_RETRY_MS[attempt]));
       if (isCancelled()) return noop;
     }
@@ -189,8 +200,12 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     report("error", LOAD_FAILED);
     return noop;
   }
-  if (loaded === "off" || isCancelled()) return noop;
-  if (edited) {
+  if (loaded === "off") {
+    report("off"); // clears the failure warning if an earlier attempt raised it
+    return noop;
+  }
+  if (isCancelled()) return noop;
+  if (retried && edited) {
     report("error", RECONNECTED);
     return noop;
   }
@@ -279,7 +294,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   const unsubs = [
     usePortfolio.subscribe((s, prev) => (s.holdings !== prev.holdings || s.watchlist !== prev.watchlist) && onChange()),
     useChats.subscribe((s, prev) => s.conversations !== prev.conversations && onChange()),
-    useSettings.subscribe(onChange),
+    onSettingsChange(onChange),
   ];
   const flush = () => {
     if (timer) {

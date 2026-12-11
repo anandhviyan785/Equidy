@@ -331,3 +331,21 @@ describe("a save whose response was lost", () => {
     expect(puts()[0][1].body).toMatchObject({ baseRevision: 6, portfolio: { watchlist: ["LOCAL"] } });
   });
 });
+
+describe("an unchanged profile", () => {
+  it("is not an edit, a changed setting is", async () => {
+    apiMock.mockImplementation(async (_path, init) => (init ? { ok: true } : cloud(5000)));
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+
+    useSettings.getState().set({ profile: { ...useSettings.getState().profile } });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(puts()).toHaveLength(0);
+
+    useSettings.getState().set({ riskFree: useSettings.getState().riskFree + 1 });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(puts()).toHaveLength(1);
+    vi.useRealTimers();
+  });
+});
