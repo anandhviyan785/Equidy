@@ -263,3 +263,48 @@ describe("signing out", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("when the first load fails", () => {
+  const failOnce = () => {
+    let failed = false;
+    apiMock.mockImplementation(async (_path, init) => {
+      if (init) return { ok: true };
+      if (!failed) {
+        failed = true;
+        throw new Error("500");
+      }
+      return cloud(5000);
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("tries again and applies the cloud copy", async () => {
+    failOnce();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(syncError()).toContain("Couldn't load");
+
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(syncState()).toBe("synced");
+    expect(usePortfolio.getState().holdings).toEqual([holding]);
+  });
+
+  it("asks for a reload instead of discarding an edit made meanwhile", async () => {
+    failOnce();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+    usePortfolio.setState({ watchlist: ["A"] });
+
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(syncError()).toContain("Reload the page");
+    expect(usePortfolio.getState().watchlist).toEqual(["A"]);
+    expect(puts()).toEqual([]);
+  });
+});

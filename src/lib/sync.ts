@@ -10,6 +10,7 @@ import { api } from "./api";
 const PUSH_DEBOUNCE_MS = 2500;
 const PUSH_MAX_WAIT_MS = 15_000;
 const SLOW_LOAD_MS = 1_500;
+const LOAD_RETRY_MS = [3_000, 10_000, 30_000];
 
 interface SyncedSettings {
   theme: string;
@@ -104,6 +105,7 @@ export const syncError = () => errorMessage;
 const LOAD_FAILED = "Couldn't load your saved data. Changes made now won't reach your account and will be replaced when it next loads. Reload before making changes.";
 const LOADING = "Still loading your saved data. Changes made before it arrives may be replaced.";
 const SAVE_FAILED = "Your latest changes aren't saved to your account.";
+const RECONNECTED = "Your saved data can be reached again. Reload the page to sync; changes made while it couldn't load may be replaced.";
 const REPLACED = "Your account was changed on another device, so changes made here that hadn't been saved were replaced.";
 // The server explains actionable cases (too much data, signed out), so pass those on.
 const saveError = (err: unknown) => {
@@ -115,6 +117,33 @@ export function onSyncState(fn: (s: SyncState) => void) {
   return () => void listeners.delete(fn);
 }
 
+type Loaded = { remote: UserData | null } | "off" | "failed";
+
+/** One attempt at reading the cloud copy. "off" when this server has no sync. */
+async function load(user: AuthUser, retrying: boolean, isCancelled: () => boolean, report: (s: SyncState, message?: string) => void): Promise<Loaded> {
+  const status = await aiStatus(retrying);
+  // A failed health check says nothing about whether sync is set up, so don't stay silent about it.
+  if (!status.online) return "failed";
+  if (!status.services?.sync || isCancelled()) return "off";
+  // A retry keeps the failure warning up until it succeeds.
+  if (!retrying) report("syncing");
+  const slow = setTimeout(() => report("syncing", LOADING), SLOW_LOAD_MS);
+  try {
+    const res = await api<{ data?: UserData | null; owner?: string }>("/api/data");
+    // A 200 without a `data` key (proxy/CDN page, truncated body) must not read as "no cloud data":
+    // that would make us push local state over the user's cloud copy.
+    if (!res || !("data" in res)) throw new Error("Unexpected response from /api/data");
+    // Another tab may have switched accounts, and this one must not take on that account's data.
+    if (res.owner && res.owner !== user.id) throw new Error("Signed in to a different account");
+    return { remote: res.data ?? null };
+  } catch (err) {
+    console.warn("[equidy] cloud sync: initial fetch failed:", err);
+    return "failed";
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
 /** Starts syncing for a signed-in user; returns a function that stops it. */
 async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => void> {
   const noop = () => {};
@@ -124,33 +153,37 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     if (!stopped && !isCancelled()) setState(s, message);
   };
   if (user.demo) return noop;
-  const status = await aiStatus();
-  // A failed health check says nothing about whether sync is set up, so don't stay silent about it.
-  if (!status.online) {
-    report("error", LOAD_FAILED);
-    return noop;
-  }
-  if (!status.services?.sync || isCancelled()) return noop;
-  setState("syncing");
-  const slow = setTimeout(() => report("syncing", LOADING), SLOW_LOAD_MS);
-
-  let remote: UserData | null = null;
+  // Retrying is safe for reads. Edits made while the load is failing are never uploaded, so after one,
+  // applying the cloud copy would silently discard it: ask for a reload instead.
+  let edited = false;
+  let unwatch: (() => void)[] = [];
+  const watchEdits = () => {
+    const mark = () => { if (!applying) edited = true; };
+    unwatch = [usePortfolio.subscribe(mark), useChats.subscribe(mark), useSettings.subscribe(mark)];
+  };
+  let loaded: Loaded = "failed";
   try {
-    const res = await api<{ data?: UserData | null; owner?: string }>("/api/data");
-    // A 200 without a `data` key (proxy/CDN page, truncated body) must not read as "no cloud data":
-    // that would make us push local state over the user's cloud copy.
-    if (!res || !("data" in res)) throw new Error("Unexpected response from /api/data");
-    // Another tab may have switched accounts, and this one must not take on that account's data.
-    if (res.owner && res.owner !== user.id) throw new Error("Signed in to a different account");
-    remote = res.data ?? null;
-  } catch (err) {
-    console.warn("[equidy] cloud sync: initial fetch failed:", err);
+    for (let attempt = 0; ; attempt++) {
+      loaded = await load(user, attempt > 0, isCancelled, report);
+      if (loaded !== "failed" || attempt >= LOAD_RETRY_MS.length) break;
+      report("error", LOAD_FAILED);
+      if (!attempt) watchEdits();
+      await new Promise((r) => setTimeout(r, LOAD_RETRY_MS[attempt]));
+      if (isCancelled()) return noop;
+    }
+  } finally {
+    unwatch.forEach((u) => u());
+  }
+  if (loaded === "failed") {
     report("error", LOAD_FAILED);
     return noop;
-  } finally {
-    clearTimeout(slow);
   }
-  if (isCancelled()) return noop;
+  if (loaded === "off" || isCancelled()) return noop;
+  if (edited) {
+    report("error", RECONNECTED);
+    return noop;
+  }
+  const { remote } = loaded;
   report("syncing"); // clear the slow-load warning
 
   const localModified = readModified(user.id);
