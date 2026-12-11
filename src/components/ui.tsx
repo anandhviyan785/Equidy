@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode, useId } from "react";
+import { createPortal } from "react-dom";
 import { X, TrendingUp, TrendingDown } from "lucide-react";
 import { cn, pct, tone } from "@/lib/format";
 import wordmarkUrl from "@/assets/wordmark.png";
@@ -110,17 +111,21 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
     };
   }, [open]);
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/35" onClick={onClose} />
-      <div ref={ref} role="dialog" aria-modal aria-labelledby={titleId} className="card relative w-full max-w-md p-5 animate-fade-up">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id={titleId} className="text-base font-semibold">{title}</h2>
-          <button className="btn-ghost -mr-2 p-1.5" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>
+  // Rendered on <body>: inside an animated page, "fixed" would be relative to the page rather than the screen.
+  return createPortal(
+    <div className="fixed inset-0 z-[70] overflow-y-auto">
+      <div className="fixed inset-0 bg-black/35" onClick={onClose} />
+      <div className="pointer-events-none flex min-h-full items-center justify-center p-4">
+        <div ref={ref} role="dialog" aria-modal aria-labelledby={titleId} className="card pointer-events-auto relative w-full max-w-md p-5 animate-fade-up">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 id={titleId} className="text-base font-semibold">{title}</h2>
+            <button className="btn-ghost -mr-2 p-1.5" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>
+          </div>
+          {children}
         </div>
-        {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
