@@ -106,7 +106,12 @@ function apply(d: UserData) {
 
 let flushActive: (() => Promise<boolean>) | null = null;
 /** Sends any unsaved edits now; false when they couldn't be saved. True when nothing is syncing. */
-export const flushSync = (): Promise<boolean> => flushActive?.() ?? Promise.resolve(true);
+export const flushSync = (timeoutMs = 8_000): Promise<boolean> => {
+  if (!flushActive) return Promise.resolve(true);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), timeoutMs)));
+  return Promise.race([flushActive(), timedOut]).finally(() => clearTimeout(timer));
+};
 
 export type SyncState = "off" | "syncing" | "synced" | "error";
 let state: SyncState = "off";
