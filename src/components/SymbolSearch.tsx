@@ -27,7 +27,7 @@ export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticke
   return (
     <div
       className="relative"
-      // Close only when focus leaves the whole widget, so Tab can move into the results.
+      // Close only when focus leaves the whole widget.
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false); }}
     >
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -37,10 +37,11 @@ export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticke
         placeholder={placeholder}
         value={q}
         onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
         onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, results.length - 1)); }
-          if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHi((h) => Math.min(h + 1, results.length - 1)); }
+          if (e.key === "ArrowUp") { e.preventDefault(); setOpen(true); setHi((h) => Math.max(h - 1, 0)); }
           // After a pick the list is closed but focus stays here; Enter must not add another symbol.
           if (e.key === "Enter" && open && results[hi]) { e.preventDefault(); pick(results[hi]); }
           // Close the list first, without also closing a surrounding dialog.
@@ -66,6 +67,8 @@ export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticke
                   type="button"
                   id={`${listId}-${i}`}
                   role="option"
+                  // Chosen with the arrow keys from the input, which also handles Escape.
+                  tabIndex={-1}
                   aria-selected={i === hi}
                   onFocus={() => setHi(i)}
                   onMouseDown={(e) => e.preventDefault()}
