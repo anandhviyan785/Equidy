@@ -44,6 +44,22 @@ describe("session renewal", () => {
     expect(expiryOf(renewed!)).toBeGreaterThan(Date.now() + 29 * DAY_MS);
   });
 
+  it("keeps the original sign-in time, so a later revocation still applies to the renewed cookie", async () => {
+    const authAtOf = (setCookie: string) => {
+      const value = decodeURIComponent(setCookie.split(";")[0].split("=")[1]);
+      return (JSON.parse(Buffer.from(value.split(".")[0], "base64url").toString()) as { authAt: number }).authAt;
+    };
+    // A cookie with no recorded sign-in time was issued 30 days before its expiry.
+    const first = (await session(cookieWithDaysLeft(10))).headers.get("set-cookie")!;
+    expect(authAtOf(first)).toBeLessThan(Date.now() - 19 * DAY_MS);
+    // Renewed again later, the sign-in time stays put.
+    const body = JSON.parse(Buffer.from(decodeURIComponent(first.split(";")[0].split("=")[1]).split(".")[0], "base64url").toString());
+    const aged = Buffer.from(JSON.stringify({ ...body, exp: Date.now() + 10 * DAY_MS })).toString("base64url");
+    const sig = crypto.createHmac("sha256", SECRET).update(aged).digest("base64url");
+    const second = (await session(`equidy_session=${aged}.${sig}`)).headers.get("set-cookie")!;
+    expect(authAtOf(second)).toBe(authAtOf(first));
+  });
+
   it("leaves a session issued today alone", async () => {
     const res = await session(cookieWithDaysLeft(30));
     expect((await res.json()).user).not.toBeNull();

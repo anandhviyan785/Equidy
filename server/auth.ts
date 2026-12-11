@@ -94,13 +94,16 @@ const sign = (data: string) => {
   return crypto.createHmac("sha256", SECRET).update(data).digest("base64url");
 };
 
-function encodeSession(user: SessionUser) {
-  const body = Buffer.from(JSON.stringify({ user, exp: Date.now() + SESSION_DAYS * 86_400_000 })).toString("base64url");
+// authAt is when the user actually signed in. Renewals keep it, so a renewed cookie can't outlive a revocation.
+function encodeSession(user: SessionUser, authAt: number) {
+  const body = Buffer.from(JSON.stringify({ user, authAt, exp: Date.now() + SESSION_DAYS * 86_400_000 })).toString("base64url");
   return `${body}.${sign(body)}`;
 }
 
-/** The signed-in user and when their session was issued, or null (also null when no SESSION_SECRET is set in production). */
-function readSessionDetails(req: Request): { user: SessionUser; issuedAt: number } | null {
+type Session = { user: SessionUser; issuedAt: number; authAt: number };
+
+/** The signed-in user, when their cookie was issued and when they signed in, or null (also null when no SESSION_SECRET is set in production). */
+function readSessionDetails(req: Request): Session | null {
   if (!SECRET) return null;
   const raw = parseCookies(req)[SESSION_COOKIE];
   if (!raw) return null;
@@ -111,8 +114,10 @@ function readSessionDetails(req: Request): { user: SessionUser; issuedAt: number
   const expectedBytes = Buffer.from(expected);
   if (sigBytes.length !== expectedBytes.length || !crypto.timingSafeEqual(sigBytes, expectedBytes)) return null;
   try {
-    const { user, exp } = JSON.parse(Buffer.from(body, "base64url").toString()) as { user: SessionUser; exp: number };
-    return exp > Date.now() ? { user, issuedAt: exp - SESSION_DAYS * 86_400_000 } : null;
+    const { user, exp, authAt } = JSON.parse(Buffer.from(body, "base64url").toString()) as { user: SessionUser; exp: number; authAt?: number };
+    const issuedAt = exp - SESSION_DAYS * 86_400_000;
+    // Cookies from before authAt was recorded only have their issue time.
+    return exp > Date.now() ? { user, issuedAt, authAt: authAt ?? issuedAt } : null;
   } catch {
     return null;
   }
@@ -130,9 +135,9 @@ const lastRevocationReport: Record<"open" | "closed", number> = { open: 0, close
  * True when the session belongs to an account deleted or reset after the session was issued.
  * If the check is unavailable it fails open for low-risk routes; `strict` routes (per-user data) throw instead.
  */
-async function sessionRevoked(session: { user: SessionUser; issuedAt: number }, strict = false): Promise<boolean> {
+async function sessionRevoked(session: Session, strict = false): Promise<boolean> {
   try {
-    return await isSessionRevoked(session.user.id, session.issuedAt);
+    return await isSessionRevoked(session.user.id, session.authAt);
   } catch (err) {
     console.warn("[equidy] deleted-account check unavailable:", err instanceof Error ? err.message : String(err));
     // Report at most once a minute and never block the request on the monitoring flush.
@@ -151,7 +156,7 @@ async function liveSessionUser(req: Request, strict = false): Promise<SessionUse
   return (await liveSession(req, strict))?.user ?? null;
 }
 
-async function liveSession(req: Request, strict = false): Promise<{ user: SessionUser; issuedAt: number } | null> {
+async function liveSession(req: Request, strict = false): Promise<Session | null> {
   const session = readSessionDetails(req);
   if (!session || (await sessionRevoked(session, strict))) return null;
   return session;
@@ -206,7 +211,7 @@ authRouter.use(express.urlencoded({ extended: false })); // Apple posts its call
 
 authRouter.get("/session", asyncHandler(async (req, res) => {
   // Never mint a fresh cookie from a session whose revocation status is unknown (DB outage).
-  let session: { user: SessionUser; issuedAt: number } | null;
+  let session: Session | null;
   let revocationChecked = true;
   try {
     session = await liveSession(req, true);
@@ -215,7 +220,7 @@ authRouter.get("/session", asyncHandler(async (req, res) => {
     revocationChecked = false;
     session = readSessionDetails(req);
   }
-  if (session && revocationChecked && Date.now() - session.issuedAt > RENEW_AFTER_MS) startSession(res, session.user);
+  if (session && revocationChecked && Date.now() - session.issuedAt > RENEW_AFTER_MS) startSession(res, session.user, session.authAt);
   res.json({
     user: session?.user ?? null,
     providers: await getProviders(),
@@ -230,8 +235,8 @@ authRouter.post("/logout", (_req, res) => {
   res.json({ ok: true });
 });
 
-function startSession(res: Response, user: SessionUser) {
-  setCookie(res, SESSION_COOKIE, encodeSession(user), { maxAge: SESSION_DAYS * 86_400 });
+function startSession(res: Response, user: SessionUser, authAt = Date.now()) {
+  setCookie(res, SESSION_COOKIE, encodeSession(user, authAt), { maxAge: SESSION_DAYS * 86_400 });
 }
 
 const SIGNIN_ATTEMPTS_PER_ACCOUNT = 20;
