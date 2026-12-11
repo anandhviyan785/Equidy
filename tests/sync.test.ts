@@ -5,7 +5,7 @@ vi.mock("../src/lib/api", () => ({ api: apiMock }));
 vi.mock("../src/lib/ai", () => ({ aiStatus: async () => ({ online, ai: true, services: online ? { sync: true } : undefined }) }));
 vi.mock("react", async (load) => ({ ...(await load<object>()), useEffect: (fn: () => () => void) => void effects.push(fn()) }));
 
-import { assertSameOwner, parseSaveBase } from "../server/userdata";
+import { assertCompleteDocument, assertSameOwner, parseSaveBase } from "../server/userdata";
 import { signInWithClerk, signInWithEmail, signOut } from "../src/lib/auth";
 import { syncError, syncState, useCloudSync } from "../src/lib/sync";
 import { useChats, usePortfolio, useSettings, type AuthUser } from "../src/store";
@@ -306,5 +306,13 @@ describe("when the first load fails", () => {
     expect(syncError()).toContain("Reload the page");
     expect(usePortfolio.getState().watchlist).toEqual(["A"]);
     expect(puts()).toEqual([]);
+  });
+});
+
+describe("incomplete saves", () => {
+  it("are refused rather than read as an empty document", () => {
+    expect(() => assertCompleteDocument({})).toThrow(/nothing was changed/);
+    expect(() => assertCompleteDocument({ portfolio: {} })).toThrow(/nothing was changed/);
+    expect(() => assertCompleteDocument({ portfolio: { holdings: [], watchlist: [] }, chats: [], settings: {} })).not.toThrow();
   });
 });

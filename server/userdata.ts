@@ -57,6 +57,11 @@ function assertWithinLimit(items: unknown[], max: number, label: string): void {
   if (items.length > max) throw new DataError(`You have more than ${max} ${label}. Delete some and try again.`, 413);
 }
 
+/** A save replaces the whole document, so a missing or non-JSON body must not read as an empty one. */
+export function assertCompleteDocument(input: unknown): void {
+  if (!isObject(input) || !isObject(input.portfolio) || !Array.isArray(input.chats)) throw new DataError("Incomplete save: nothing was changed.");
+}
+
 /** Validates and normalises a document sent by the browser. */
 export function parseUserData(input: unknown): UserData {
   if (!isObject(input)) throw new DataError("Expected an object.");
