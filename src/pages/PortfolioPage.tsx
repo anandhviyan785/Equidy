@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, Pencil, Trash2, Briefcase, ArrowUpDown } from "lucide-react";
 import { BY_SYMBOL, type Security } from "@/data/securities";
@@ -189,6 +189,7 @@ function HoldingForm({ state, onDone }: { state: { mode: "add" } | { mode: "edit
   const [cost, setCost] = useState(edit ? String(edit.costBasis) : "");
   // The dialog focuses the search on open; only "Change" needs the search to focus itself.
   const [changing, setChanging] = useState(false);
+  const sharesRef = useRef<HTMLInputElement>(null);
   const valid = sec && Number(shares) > 0 && Number(cost) > 0;
 
   return (
@@ -211,14 +212,14 @@ function HoldingForm({ state, onDone }: { state: { mode: "add" } | { mode: "edit
               <button type="button" className="text-xs text-accent" onClick={() => { setChanging(true); setSec(null); }}>Change</button>
             </div>
           ) : (
-            <SymbolSearch autoFocus={changing} onPick={(s) => { setSec(s); setCost(prices[s.symbol].price.toFixed(2)); }} />
+            <SymbolSearch autoFocus={changing} onPick={(s) => { setSec(s); setCost(prices[s.symbol].price.toFixed(2)); sharesRef.current?.focus(); }} />
           )}
         </div>
       )}
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="label mb-1.5 block" htmlFor="shares">Shares</label>
-          <input id="shares" className="input num" inputMode="decimal" value={shares} onChange={(e) => setShares(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" />
+          <input id="shares" ref={sharesRef} className="input num" inputMode="decimal" value={shares} onChange={(e) => setShares(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" />
         </div>
         <div>
           <label className="label mb-1.5 block" htmlFor="cost">Avg cost / share (USD)</label>
