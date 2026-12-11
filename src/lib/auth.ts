@@ -1,6 +1,6 @@
 import { useAuth, useChats, usePortfolio, useSettings, type AuthUser, type ProviderId } from "@/store";
 import { profileAfterSignIn, shouldAdoptLocalData } from "./adopt";
-import { forgetLocalEdits } from "./sync";
+import { flushSync, forgetLocalEdits } from "./sync";
 
 export type Providers = Record<ProviderId, boolean>;
 
@@ -119,6 +119,8 @@ export function demoSignIn() {
 /** Signs out; resolves false (and tells the user) when the server could not end the session. */
 export async function signOut(): Promise<boolean> {
   const wasClerk = useAuth.getState().user?.provider === "clerk";
+  // Save while the session still exists: after logout the server refuses the pending edit.
+  if (!(await flushSync()) && !window.confirm("Your latest changes aren't saved to your account. Sign out anyway?")) return false;
   const res = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch((e: unknown) => {
     console.warn("[equidy] logout request failed:", e);
     return null;

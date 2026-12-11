@@ -6,7 +6,7 @@ vi.mock("../src/lib/ai", () => ({ aiStatus: async () => ({ online, ai: true, ser
 vi.mock("react", async (load) => ({ ...(await load<object>()), useEffect: (fn: () => () => void) => void effects.push(fn()) }));
 
 import { assertSameOwner, parseSaveBase } from "../server/userdata";
-import { signInWithClerk, signInWithEmail } from "../src/lib/auth";
+import { signInWithClerk, signInWithEmail, signOut } from "../src/lib/auth";
 import { syncError, syncState, useCloudSync } from "../src/lib/sync";
 import { useChats, usePortfolio, useSettings, type AuthUser } from "../src/store";
 
@@ -216,5 +216,50 @@ describe("saving over newer data", () => {
     expect(parseSaveBase({})).toBeNull();
     expect(parseSaveBase({ baseRevision: -1 })).toBeNull();
     expect(parseSaveBase({ baseRevision: "2" })).toBeNull();
+  });
+});
+
+describe("signing out", () => {
+  const start = async () => {
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+    usePortfolio.setState({ watchlist: ["A"] }); // still inside the save delay
+  };
+  const stubLogout = () => {
+    const logout = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", logout);
+    return logout;
+  };
+
+  it("saves a pending edit before ending the session", async () => {
+    apiMock.mockImplementation(async (_path, init) => (init ? { ok: true } : cloud(5000)));
+    await start();
+    const logout = stubLogout();
+
+    expect(await signOut()).toBe(true);
+
+    expect(puts()).toHaveLength(1);
+    expect(apiMock.mock.invocationCallOrder.at(-1)).toBeLessThan(logout.mock.invocationCallOrder[0]);
+    vi.useRealTimers();
+  });
+
+  it("asks before signing out when the edit can't be saved", async () => {
+    apiMock.mockImplementation(async (_path, init) => {
+      if (init) throw new Error("offline");
+      return cloud(5000);
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("window", { addEventListener: () => {}, removeEventListener: () => {}, confirm });
+    await start();
+    const logout = stubLogout();
+
+    expect(await signOut()).toBe(false);
+
+    expect(confirm).toHaveBeenCalled();
+    expect(logout).not.toHaveBeenCalled();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 });

@@ -84,6 +84,10 @@ function apply(d: UserData) {
   }
 }
 
+let flushActive: (() => Promise<boolean>) | null = null;
+/** Sends any unsaved edits now; false when they couldn't be saved. True when nothing is syncing. */
+export const flushSync = (): Promise<boolean> => flushActive?.() ?? Promise.resolve(true);
+
 export type SyncState = "off" | "syncing" | "synced" | "error";
 let state: SyncState = "off";
 const listeners = new Set<(s: SyncState) => void>();
@@ -156,6 +160,8 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   const writer = Math.random().toString(36).slice(2);
   // Set once the server says this copy is out of date: nothing more is sent from it.
   let conflicted = false;
+  // True while this tab holds edits the server hasn't confirmed.
+  let dirty = false;
 
   // One save at a time, newest snapshot next, so an older document can never land after a newer one.
   let queued: (UserData & { owner: string }) | null = null;
@@ -171,7 +177,10 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
           base = res.revision;
           writeRevision(user.id, base);
         }
-        if (!queued) report("synced");
+        if (!queued) {
+          dirty = !!timer;
+          report("synced");
+        }
       } catch (err) {
         console.warn("[equidy] cloud sync: push failed:", err);
         if ((err as { status?: number }).status === 412) {
@@ -213,6 +222,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   const onChange = () => {
     if (applying || conflicted) return;
     const now = Date.now();
+    dirty = true;
     writeModified(user.id, now);
     firstPending ||= now;
     if (timer) clearTimeout(timer);
@@ -231,10 +241,23 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     }
   };
   window.addEventListener("pagehide", flush);
+  const flushAll = async () => {
+    if (conflicted) return false;
+    if (dirty) {
+      if (timer) clearTimeout(timer);
+      await push();
+    }
+    return !dirty;
+  };
+  flushActive = flushAll;
   // Not awaited, and only after subscribing, so edits made during this first upload are saved too.
-  if (!useRemote) void push();
+  if (!useRemote) {
+    dirty = true;
+    void push();
+  }
   return () => {
     stopped = true;
+    if (flushActive === flushAll) flushActive = null;
     unsubs.forEach((u) => u());
     window.removeEventListener("pagehide", flush);
     flush();
