@@ -5,6 +5,7 @@ import { signOut } from "@/lib/auth";
 import { cn } from "@/lib/format";
 import { Logo } from "./ui";
 import { InstallAppButton } from "./InstallApp";
+import { ChatList } from "./ChatList";
 
 const ITEMS = [
   { to: "/", label: "Chat", icon: MessageSquare, end: true },
@@ -73,7 +74,7 @@ export function MobileNav() {
       {open && (
         <>
           <div className="fixed inset-x-0 bottom-0 top-[calc(3rem+env(safe-area-inset-top))] bg-black/50" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div id="mobile-menu" className="absolute inset-x-0 top-12 border-b border-line bg-surface p-2 shadow-2xl">
+          <div id="mobile-menu" className="absolute inset-x-0 top-12 max-h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain border-b border-line bg-surface p-2 shadow-2xl">
             <nav className="grid grid-cols-2 gap-1" aria-label="Main navigation">
               {ITEMS.map(({ to, label, icon: Icon, end }) => (
                 <NavLink
@@ -89,6 +90,9 @@ export function MobileNav() {
                 </NavLink>
               ))}
             </nav>
+            <section className="mt-2 border-t border-line pt-1" aria-label="Your chats">
+              <ChatList onOpen={() => setOpen(false)} />
+            </section>
             <InstallAppButton className="mt-1 px-3 py-3 [&>svg]:h-4 [&>svg]:w-4" />
             <button
               type="button"
