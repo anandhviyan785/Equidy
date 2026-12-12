@@ -38,7 +38,8 @@ export function SymbolPage() {
   if (!s || !p) return <Navigate to="/markets" replace />;
   const watched = watchlist.includes(s.symbol);
   const held = holdings.find((h) => h.symbol === s.symbol);
-  const yr = bars.slice(-252).map((b) => b.close);
+  // Includes the price on screen, which may be newer than the last stored bar.
+  const yr = [...bars.slice(-252).map((b) => b.close), p.price];
   const f = s.financials;
   const finRows = f?.years.map((y, i) => ({ year: String(y), revenue: f.revenue[i], netIncome: f.netIncome[i] }));
 
