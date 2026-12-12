@@ -13,6 +13,9 @@ vi.mock("../server/email.js", () => ({
   sendPasswordResetEmail: async (to: string, link: string) => { sent.push({ to, link }); return true; },
 }));
 
+const revoke = vi.fn(async (_userId: string, _at: number) => {});
+vi.mock("../server/tombstones.js", async (load) => ({ ...(await load<object>()), revokeSessionsBefore: revoke }));
+
 const originalCwd = process.cwd();
 let dir = "";
 let server: Server;
@@ -79,6 +82,22 @@ describe("password reset", () => {
 
     // The same link cannot be used twice.
     expect((await post("/api/auth/reset", { token, password: "another pass 2" })).status).toBe(400);
+  });
+
+  it("retries ending other sessions, and logs it when that still fails", async () => {
+    await post("/api/auth/signup", { name: "Bo", email: "bo@example.com", password: "old password" });
+    await post("/api/auth/forgot", { email: "bo@example.com" });
+    const token = tokenFrom(sent.at(-1)!.link);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    revoke.mockClear();
+    revoke.mockRejectedValue(new Error("database down"));
+
+    expect((await post("/api/auth/reset", { token, password: "new password 1" })).status).toBe(200);
+
+    expect(revoke).toHaveBeenCalledTimes(2);
+    expect(logged.mock.calls.flat().join(" ")).toContain("session revocation failed");
+    revoke.mockResolvedValue(undefined);
+    logged.mockRestore();
   });
 
   it("rejects made-up tokens", async () => {

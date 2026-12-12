@@ -130,11 +130,14 @@ export async function resetPassword(tokenInput: unknown, passwordInput: unknown)
     throw err;
   }
   if (!account) throw new AccountError(INVALID_LINK);
+  // One millisecond back, so the fresh session issued right after this isn't caught by the revocation.
+  const revoke = () => revokeSessionsBefore(`email:${account.id}`, Date.now() - 1);
   try {
-    // One millisecond back, so the fresh session issued right after this isn't caught by the revocation.
-    await revokeSessionsBefore(`email:${account.id}`, Date.now() - 1);
+    await revoke().catch(revoke); // one retry: until this lands, other sessions stay signed in
   } catch (err) {
     // The password already changed; report loudly rather than telling the user their reset failed.
+    // Logged as well as reported, because reporting does nothing without SENTRY_DSN.
+    console.error("[equidy] password reset: session revocation failed after password change:", err);
     await reportError(err, "password reset: session revocation failed after password change");
   }
   return account;
