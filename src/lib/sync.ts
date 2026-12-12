@@ -74,6 +74,14 @@ const syncedSettings = (s: ReturnType<typeof useSettings.getState>): SyncedSetti
   profile: { name: s.profile.name, email: s.profile.email },
 });
 
+/** What the user can change about the chats. Automatic titles are left out: they are rewritten on every page load. */
+const chatsEdited = (next: Conversation[], prev: Conversation[]) =>
+  next.length !== prev.length ||
+  next.some((c, i) => {
+    const p = prev[i];
+    return c.id !== p.id || c.messages !== p.messages || c.pinned !== p.pinned || c.titleLocked !== p.titleLocked || (!!c.titleLocked && c.title !== p.title);
+  });
+
 /** Calls `fn` when a synced setting changes value: signing in rewrites the same profile on every page load. */
 const onSettingsChange = (fn: () => void) =>
   useSettings.subscribe((s, prev) => JSON.stringify(syncedSettings(s)) !== JSON.stringify(syncedSettings(prev)) && fn());
@@ -184,7 +192,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   // Watched from the start: the first attempt can be slow to fail.
   const unwatch = [
     usePortfolio.subscribe((s, prev) => (s.holdings !== prev.holdings || s.watchlist !== prev.watchlist) && mark()),
-    useChats.subscribe((s, prev) => s.conversations !== prev.conversations && mark()),
+    useChats.subscribe((s, prev) => chatsEdited(s.conversations, prev.conversations) && mark()),
     onSettingsChange(mark),
   ];
   let retried = false;

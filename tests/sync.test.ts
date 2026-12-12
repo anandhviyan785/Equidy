@@ -295,6 +295,19 @@ describe("when the first load fails", () => {
     expect(usePortfolio.getState().holdings).toEqual([holding]);
   });
 
+  it("does not treat an automatic retitle as an edit", async () => {
+    useChats.setState({ conversations: [{ id: "c1", title: "Old", messages: [{ id: "m1", role: "user", content: "hi", createdAt: 1 }], createdAt: 1, updatedAt: 1 }] });
+    failOnce();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+    useChats.getState().setAutoTitle("c1", "Casual Chat");
+
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(syncState()).toBe("synced");
+    expect(usePortfolio.getState().holdings).toEqual([holding]);
+  });
+
   it("asks for a reload instead of discarding an edit made meanwhile", async () => {
     failOnce();
     useCloudSync(account(1));
