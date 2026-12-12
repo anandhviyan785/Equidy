@@ -51,6 +51,18 @@ const writeRevision = (uid: string, r: number) => {
   try { localStorage.setItem(revisionKey(uid), String(r)); } catch { /* storage unavailable */ }
 };
 
+// Set from an edit until the server confirms it, so a later load can say when that edit gets replaced.
+const pendingKey = (uid: string) => `equidy.sync.pending.${uid}`;
+const readPending = (uid: string) => {
+  try { return localStorage.getItem(pendingKey(uid)) === "1"; } catch { return false; }
+};
+const writePending = (uid: string, pending: boolean) => {
+  try {
+    if (pending) localStorage.setItem(pendingKey(uid), "1");
+    else localStorage.removeItem(pendingKey(uid));
+  } catch { /* storage unavailable */ }
+};
+
 // The id of the tab in this browser that last tried to save.
 const writerKey = (uid: string) => `equidy.sync.writer.${uid}`;
 const readWriter = (uid: string) => {
@@ -66,6 +78,7 @@ export const forgetLocalEdits = (uid: string) => {
     localStorage.removeItem(modifiedKey(uid));
     localStorage.removeItem(revisionKey(uid));
     localStorage.removeItem(writerKey(uid));
+    localStorage.removeItem(pendingKey(uid));
   } catch { /* storage unavailable */ }
 };
 
@@ -252,6 +265,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
         }
         if (!queued) {
           dirty = !!timer;
+          writePending(user.id, dirty);
           report("synced");
         }
       } catch (err) {
@@ -285,8 +299,9 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   const cloudMovedOn = !ownSave && storedRevision !== null && (remote?.revision ?? 0) > storedRevision;
   const useRemote = !!remote && (cloudMovedOn || remote.updatedAt >= localModified);
   if (remote && useRemote) {
-    const discarded = localModified > remote.updatedAt;
+    const discarded = localModified > remote.updatedAt || (readPending(user.id) && localModified !== remote.updatedAt);
     apply(remote);
+    writePending(user.id, false);
     writeModified(user.id, remote.updatedAt);
     report(discarded ? "error" : "synced", discarded ? REPLACED : "");
   } else if (!localModified) {
@@ -299,6 +314,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
     const now = Date.now();
     dirty = true;
     writeModified(user.id, now);
+    writePending(user.id, true);
     firstPending ||= now;
     if (timer) clearTimeout(timer);
     const wait = Math.max(0, Math.min(PUSH_DEBOUNCE_MS, firstPending + PUSH_MAX_WAIT_MS - now));
@@ -328,6 +344,7 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
   // Not awaited, and only after subscribing, so edits made during this first upload are saved too.
   if (!useRemote) {
     dirty = true;
+    writePending(user.id, true);
     void push();
   }
   return () => {

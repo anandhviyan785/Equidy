@@ -362,3 +362,46 @@ describe("an unchanged profile", () => {
     vi.useRealTimers();
   });
 });
+
+describe("an edit that never reached the cloud", () => {
+  const revisioned = (updatedAt: number, revision: number) => ({ data: { ...cloud(updatedAt).data, revision } });
+
+  it("is reported when a later save from another device replaces it", async () => {
+    apiMock.mockImplementation(async (_path, init) => {
+      if (init) throw new Error("offline");
+      return revisioned(5000, 3);
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+    usePortfolio.setState({ watchlist: ["UNSENT"] });
+    await vi.advanceTimersByTimeAsync(2500);
+    effects.splice(0).forEach((stop) => stop?.()); // the tab closes
+
+    apiMock.mockResolvedValue(revisioned(Date.now() + 1000, 4)); // another device saved afterwards
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(syncError()).toContain("were replaced");
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("is not reported after a save that succeeded", async () => {
+    apiMock.mockImplementation(async (_path, init) => (init ? { ok: true, revision: 4 } : revisioned(5000, 3)));
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+    usePortfolio.setState({ watchlist: ["SENT"] });
+    await vi.advanceTimersByTimeAsync(2500);
+    effects.splice(0).forEach((stop) => stop?.());
+
+    apiMock.mockResolvedValue(revisioned(Date.now() + 1000, 5));
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(syncState()).toBe("synced");
+    vi.useRealTimers();
+  });
+});
