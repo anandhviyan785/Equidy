@@ -21,6 +21,7 @@ export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticke
   const pick = (s: Security) => {
     onPick(s);
     setQ("");
+    setHi(0);
     setOpen(false);
   };
 
@@ -40,8 +41,9 @@ export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticke
         onClick={() => setOpen(true)}
         onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHi((h) => Math.min(h + 1, results.length - 1)); }
-          if (e.key === "ArrowUp") { e.preventDefault(); setOpen(true); setHi((h) => Math.max(h - 1, 0)); }
+          // On a closed list an arrow only opens it, so no row is skipped.
+          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); if (open) setHi((h) => Math.min(h + 1, results.length - 1)); }
+          if (e.key === "ArrowUp") { e.preventDefault(); setOpen(true); if (open) setHi((h) => Math.max(h - 1, 0)); }
           // After a pick the list is closed but focus stays here; Enter must not add another symbol.
           if (e.key === "Enter" && open && results[hi]) { e.preventDefault(); pick(results[hi]); }
           // Close the list first, without also closing a surrounding dialog.
