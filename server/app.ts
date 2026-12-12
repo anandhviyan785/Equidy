@@ -71,6 +71,20 @@ const DAY_MS = 86_400_000;
 const DAILY_LIMIT_MESSAGE = "You've reached today's message limit. Please try again tomorrow.";
 const chatPerAccountDaily = throttle("chat-day", envNumber("CHAT_DAILY_LIMIT", 300), DAY_MS, { message: DAILY_LIMIT_MESSAGE });
 const chatPerIpDaily = throttle("chat-day-ip", envNumber("CHAT_DAILY_LIMIT_PER_IP", 1000), DAY_MS, { byIp: true, message: DAILY_LIMIT_MESSAGE });
+// The last line of defence against a large bill: sign-up is open, so per-account and per-IP ceilings can be multiplied.
+const chatEveryoneDaily = throttle("chat-day-global", envNumber("CHAT_DAILY_LIMIT_GLOBAL", 5000), DAY_MS, { everyone: true, message: "The assistant has reached its limit for today. Please try again tomorrow." });
+// A turn's history is re-billed on every message, so its total size is capped, not only each message.
+const MAX_HISTORY_CHARS = 120_000;
+
+/** The newest messages that fit the history budget, starting with a user message. */
+function withinBudget<T extends { role: string; content: string }>(messages: T[]): T[] {
+  let start = messages.length;
+  let used = 0;
+  while (start > 0 && used + messages[start - 1].content.length <= MAX_HISTORY_CHARS) used += messages[--start].content.length;
+  while (start < messages.length - 1 && messages[start].role !== "user") start++;
+  return messages.slice(start);
+}
+
 // Titles also call the AI, so they get their own daily ceilings (kept separate so naming a chat never eats chat quota).
 const titlePerAccountDaily = throttle("title-day", envNumber("TITLE_DAILY_LIMIT", 300), DAY_MS);
 const titlePerIpDaily = throttle("title-day-ip", envNumber("TITLE_DAILY_LIMIT_PER_IP", 1000), DAY_MS, { byIp: true });
@@ -102,7 +116,7 @@ app.post("/api/title", requireAuth, throttle("title", 30), titlePerAccountDaily,
   }
 }));
 
-app.post("/api/chat", requireAuth, throttle("chat", 20), chatPerAccountDaily, chatPerIpDaily, asyncHandler(async (req, res) => {
+app.post("/api/chat", requireAuth, throttle("chat", 20), chatPerAccountDaily, chatPerIpDaily, chatEveryoneDaily, asyncHandler(async (req, res) => {
   if (!hasKey) {
     res.status(503).json({ error: NOT_CONFIGURED });
     return;
@@ -142,7 +156,7 @@ app.post("/api/chat", requireAuth, throttle("chat", 20), chatPerAccountDaily, ch
         maxTokens: 16000,
         effort: "medium",
         instructions: `${SYSTEM}\n\n${currentTimeNote(new Date())}\n\nPLATFORM CONTEXT\n${String(context ?? "").slice(0, 30_000)}${intel}`,
-        input: clean,
+        input: withinBudget(clean),
         signal: abort.signal,
       },
       (text) => send({ type: "delta", text }),

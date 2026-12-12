@@ -33,10 +33,10 @@ function handle(fn: (req: Request, res: Response) => Promise<unknown>) {
 }
 
 /** Per-visitor throttle for endpoints that spend third-party quota. */
-export function throttle(name: string, max: number, windowMs = 60_000, opts: { byIp?: boolean; message?: string } = {}) {
+export function throttle(name: string, max: number, windowMs = 60_000, opts: { byIp?: boolean; everyone?: boolean; message?: string } = {}) {
   return async (req: Request, res: Response, next: () => void) => {
     try {
-      const visitor = opts.byIp ? ipKey(req.ip) : readSession(req)?.id ?? ipKey(req.ip);
+      const visitor = opts.everyone ? "all" : opts.byIp ? ipKey(req.ip) : readSession(req)?.id ?? ipKey(req.ip);
       await rateLimit(`${name}:${visitor}`, max, windowMs);
     } catch (err) {
       if (err instanceof AccountError && err.status === 429) return void res.status(429).json({ error: opts.message ?? err.message });
