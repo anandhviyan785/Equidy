@@ -233,7 +233,7 @@ describe("signing out", () => {
   };
 
   it("saves a pending edit before ending the session", async () => {
-    apiMock.mockImplementation(async (_path, init) => (init ? { ok: true } : cloud(5000)));
+    apiMock.mockImplementation(async (_path, init) => (init ? { ok: true, revision: 1 } : cloud(5000)));
     await start();
     const logout = stubLogout();
 
@@ -268,7 +268,7 @@ describe("when the first load fails", () => {
   const failOnce = () => {
     let failed = false;
     apiMock.mockImplementation(async (_path, init) => {
-      if (init) return { ok: true };
+      if (init) return { ok: true, revision: 1 };
       if (!failed) {
         failed = true;
         throw new Error("500");
@@ -347,7 +347,7 @@ describe("a save whose response was lost", () => {
 
 describe("an unchanged profile", () => {
   it("is not an edit, a changed setting is", async () => {
-    apiMock.mockImplementation(async (_path, init) => (init ? { ok: true } : cloud(5000)));
+    apiMock.mockImplementation(async (_path, init) => (init ? { ok: true, revision: 1 } : cloud(5000)));
     vi.useFakeTimers();
     useCloudSync(account(1));
     await vi.advanceTimersByTimeAsync(0);
@@ -403,5 +403,21 @@ describe("an edit that never reached the cloud", () => {
 
     expect(syncState()).toBe("synced");
     vi.useRealTimers();
+  });
+});
+
+describe("a save answered without a revision", () => {
+  it("does not count as saved", async () => {
+    apiMock.mockImplementation(async (_path, init) => (init ? {} : cloud(5000))); // e.g. a proxy page
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+    useCloudSync(account(1));
+    await vi.advanceTimersByTimeAsync(0);
+    usePortfolio.setState({ watchlist: ["A"] });
+    await vi.advanceTimersByTimeAsync(2500);
+
+    expect(syncState()).toBe("error");
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 });

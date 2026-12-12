@@ -259,10 +259,10 @@ async function start(user: AuthUser, isCancelled: () => boolean): Promise<() => 
       writeWriter(user.id, writer);
       try {
         const res = await api<{ revision?: number } | undefined>("/api/data", { method: "PUT", body: { ...body, baseRevision: base, writer } });
-        if (typeof res?.revision === "number") {
-          base = res.revision;
-          writeRevision(user.id, base);
-        }
+        // A proxy or CDN page can answer 200 without saving anything.
+        if (typeof res?.revision !== "number") throw new Error("Unexpected response from /api/data");
+        base = res.revision;
+        writeRevision(user.id, base);
         if (!queued) {
           dirty = !!timer;
           writePending(user.id, dirty);
