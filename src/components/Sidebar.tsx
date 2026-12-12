@@ -39,6 +39,8 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const [searching, setSearching] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const toggleMenu = (id: string | null) => { setMenu(id); setConfirming(null); };
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -141,7 +143,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                       {editing !== c.id && (
                         <button
                           className={cn("mr-1 rounded-lg p-1 text-muted hover:text-fg", menu === c.id ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 max-lg:opacity-100")}
-                          onClick={() => setMenu(menu === c.id ? null : c.id)}
+                          onClick={() => toggleMenu(menu === c.id ? null : c.id)}
                           aria-label="Conversation options"
                           aria-haspopup="menu"
                           aria-expanded={menu === c.id}
@@ -151,15 +153,17 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                       )}
                       {menu === c.id && (
                         <>
-                          <div className="fixed inset-0 z-10" onClick={() => setMenu(null)} />
+                          <div className="fixed inset-0 z-10" onClick={() => toggleMenu(null)} />
                           <div className="card absolute right-1 top-9 z-20 w-40 p-1 shadow-xl animate-fade-up">
                             <MenuItem icon={Pin} label={c.pinned ? "Unpin" : "Pin"} onClick={() => { togglePin(c.id); setMenu(null); }} />
                             <MenuItem icon={Pencil} label="Rename" onClick={() => { setEditing(c.id); setMenu(null); }} />
                             <MenuItem
                               icon={Trash2}
-                              label="Delete"
+                              label={confirming === c.id ? "Confirm delete" : "Delete"}
                               danger
                               onClick={() => {
+                                // A conversation can't be brought back, so deleting takes a second click.
+                                if (confirming !== c.id) return setConfirming(c.id);
                                 remove(c.id);
                                 setMenu(null);
                                 if (activeId === c.id) go("/");
