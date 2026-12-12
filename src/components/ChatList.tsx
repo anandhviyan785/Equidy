@@ -61,7 +61,7 @@ export function ChatList({ query = "", onOpen }: { query?: string; onOpen?: () =
                   maxLength={80}
                   className="input mx-1 my-0.5 h-8"
                   onBlur={(e) => { rename(c.id, e.target.value.trim().slice(0, 80) || c.title); setEditing(null); }}
-                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditing(null); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }}
                 />
               ) : (
                 <button onClick={() => go(`/c/${c.id}`)} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left text-sm">
