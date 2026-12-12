@@ -6,11 +6,30 @@ import type { Holding, PriceMap } from "@/lib/finance";
 import { uid } from "@/lib/format";
 
 // localStorage can be unavailable (private mode, sandboxed previews) — degrade to memory.
+// A full store is different: the user expects these changes to survive a reload, so say when they won't.
+export const useStorageHealth = create<{ full: boolean }>(() => ({ full: false }));
+const unsaved = new Set<string>();
+const noteWrite = (key: string, ok: boolean) => {
+  if (ok) unsaved.delete(key);
+  else unsaved.add(key);
+  if (useStorageHealth.getState().full !== unsaved.size > 0) useStorageHealth.setState({ full: unsaved.size > 0 });
+};
+
 const memory = new Map<string, string>();
 const safeStorage: StateStorage = {
   getItem: (k) => { try { return localStorage.getItem(k); } catch { return memory.get(k) ?? null; } },
-  setItem: (k, v) => { try { localStorage.setItem(k, v); } catch { memory.set(k, v); } },
-  removeItem: (k) => { try { localStorage.removeItem(k); } catch { memory.delete(k); } },
+  setItem: (k, v) => {
+    try {
+      localStorage.setItem(k, v);
+      noteWrite(k, true);
+    } catch (err) {
+      memory.set(k, v);
+      if (!(err instanceof DOMException && /quota/i.test(err.name))) return;
+      console.warn("[equidy] browser storage is full:", err);
+      noteWrite(k, false);
+    }
+  },
+  removeItem: (k) => { try { localStorage.removeItem(k); noteWrite(k, true); } catch { memory.delete(k); } },
 };
 const storage = createJSONStorage(() => safeStorage);
 
