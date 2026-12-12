@@ -166,7 +166,7 @@ function Row({ r, onEdit, onDelete }: { r: PositionView; onEdit: () => void; onD
       </td>
       <td className="px-4 py-3 text-right">
         {confirming ? (
-          <div className="flex justify-end gap-1" onKeyDown={(e) => e.key === "Escape" && setConfirming(false)}>
+          <div className="flex justify-end gap-1">
             <button className="btn bg-down px-2 py-1 text-xs text-white" onClick={onDelete} aria-label={`Confirm removing ${r.symbol}`}>Remove</button>
             <button autoFocus className="btn-ghost px-2 py-1 text-xs" onClick={() => setConfirming(false)}>Keep</button>
           </div>
