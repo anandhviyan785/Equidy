@@ -138,6 +138,8 @@ function Th({ children, onClick, right }: { children: React.ReactNode; onClick: 
 }
 
 function Row({ r, onEdit, onDelete }: { r: PositionView; onEdit: () => void; onDelete: () => void }) {
+  // Removing a position also loses its average cost, so it takes a second, explicit press.
+  const [confirming, setConfirming] = useState(false);
   return (
     <tr className="group border-b border-line last:border-0 hover:bg-elevated/40">
       <td className="px-4 py-3">
@@ -163,10 +165,17 @@ function Row({ r, onEdit, onDelete }: { r: PositionView; onEdit: () => void; onD
         <div className="ml-auto mt-1 h-1 w-16 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-accent" style={{ width: `${r.weight * 100}%` }} /></div>
       </td>
       <td className="px-4 py-3 text-right">
-        <div className="flex justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-100">
-          <button className="btn-ghost p-1.5" onClick={onEdit} aria-label={`Edit ${r.symbol}`}><Pencil className="h-3.5 w-3.5" /></button>
-          <button className="btn-ghost p-1.5 hover:text-down" onClick={onDelete} aria-label={`Remove ${r.symbol}`}><Trash2 className="h-3.5 w-3.5" /></button>
-        </div>
+        {confirming ? (
+          <div className="flex justify-end gap-1" onKeyDown={(e) => e.key === "Escape" && setConfirming(false)}>
+            <button className="btn bg-down px-2 py-1 text-xs text-white" onClick={onDelete} aria-label={`Confirm removing ${r.symbol}`}>Remove</button>
+            <button autoFocus className="btn-ghost px-2 py-1 text-xs" onClick={() => setConfirming(false)}>Keep</button>
+          </div>
+        ) : (
+          <div className="flex justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-100">
+            <button className="btn-ghost p-1.5" onClick={onEdit} aria-label={`Edit ${r.symbol}`}><Pencil className="h-3.5 w-3.5" /></button>
+            <button className="btn-ghost p-1.5 hover:text-down" onClick={() => setConfirming(true)} aria-label={`Remove ${r.symbol}`}><Trash2 className="h-3.5 w-3.5" /></button>
+          </div>
+        )}
       </td>
     </tr>
   );
