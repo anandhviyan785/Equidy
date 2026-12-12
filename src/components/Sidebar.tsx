@@ -81,8 +81,10 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
             collapsed={isCollapsed}
             active={searching}
             onClick={() => {
-              if (isCollapsed) onToggle();
-              setSearching((s) => !s);
+              if (isCollapsed) { onToggle(); setSearching(true); return; }
+              // Closing the box must also drop the filter, or the other chats look deleted.
+              if (searching) setQuery("");
+              setSearching(!searching);
             }}
           />
           {searching && !isCollapsed && (
