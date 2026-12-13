@@ -66,7 +66,7 @@ export function MobileNav() {
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
         <Logo compact />
-        <button type="button" className="btn-ghost p-2" onClick={() => navigate("/")} aria-label="New chat">
+        <button type="button" className="btn-ghost p-2" onClick={() => { setOpen(false); navigate("/"); }} aria-label="New chat">
           <SquarePen className="h-5 w-5" />
         </button>
       </header>
@@ -81,6 +81,8 @@ export function MobileNav() {
                   key={to}
                   to={to}
                   end={end}
+                  // Tapping the current page doesn't change the path, so close the menu here too.
+                  onClick={() => setOpen(false)}
                   className={({ isActive }) => cn(
                     "flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors",
                     isItemActive(to, location.pathname, isActive) ? "bg-elevated text-fg" : "text-muted hover:bg-elevated hover:text-fg",
