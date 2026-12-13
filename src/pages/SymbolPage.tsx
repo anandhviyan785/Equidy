@@ -7,7 +7,7 @@ import { history, intraday, liveDays, sliceRange, RANGES, type Range } from "@/l
 import { ensureHistory } from "@/lib/live";
 import { IntelPanel } from "@/components/IntelPanel";
 import { useMarket, usePortfolio } from "@/store";
-import { cn, money, num, pct, price } from "@/lib/format";
+import { cn, money, num, pct, price, shareCount } from "@/lib/format";
 import { Change, Page, Segmented } from "@/components/ui";
 import { PriceChart, useSeriesColors } from "@/components/charts";
 import { askEquidy } from "./ChatPage";
@@ -99,7 +99,7 @@ export function SymbolPage() {
           </dl>
           {held && (
             <div className="mt-4 rounded-xl bg-elevated p-3 text-xs">
-              You own <b>{held.shares}</b> shares · value <span className="num font-medium">{money(held.shares * p.price)}</span> · <Change value={p.price / held.costBasis - 1} />
+              You own <b>{shareCount(held.shares)}</b> shares · value <span className="num font-medium">{money(held.shares * p.price)}</span> · <Change value={p.price / held.costBasis - 1} />
             </div>
           )}
         </div>

@@ -5,7 +5,7 @@ import { BY_SYMBOL, type Security } from "@/data/securities";
 import { useMarket, usePortfolio } from "@/store";
 import { allocationBy, benchmarkHistory, portfolioHistory, positions, summarize, type Holding, type PositionView } from "@/lib/finance";
 import { RANGES, sliceRange, type Range } from "@/lib/market";
-import { cn, money, pct, price, tone } from "@/lib/format";
+import { cn, money, pct, price, tone, shareCount } from "@/lib/format";
 import { Change, Empty, Modal, Page, PageHeader, Segmented, Stat } from "@/components/ui";
 import { Donut, PriceChart } from "@/components/charts";
 import { SymbolSearch } from "@/components/SymbolSearch";
@@ -151,7 +151,7 @@ function Row({ r, onEdit, onDelete }: { r: PositionView; onEdit: () => void; onD
           </span>
         </Link>
       </td>
-      <td className="num px-4 py-3 text-right">{r.shares}</td>
+      <td className="num px-4 py-3 text-right">{shareCount(r.shares)}</td>
       <td className="num px-4 py-3 text-right text-muted">{price(r.costBasis)}</td>
       <td className="num px-4 py-3 text-right">{price(r.price)}</td>
       <td className="px-4 py-3 text-right"><Change value={r.dayChangePct} /></td>

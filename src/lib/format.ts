@@ -30,6 +30,9 @@ export function num(v: number, decimals = 2) {
   return new Intl.NumberFormat("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
 }
 
+/** Share counts, without the floating-point tail that adding lots can leave (0.1 + 0.2). */
+export const shareCount = (v: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(v);
+
 export function price(v: number) {
   return num(v, v >= 1000 ? 2 : v < 10 ? 3 : 2);
 }
