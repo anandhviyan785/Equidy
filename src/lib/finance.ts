@@ -207,3 +207,19 @@ export function compound(principal: number, monthly: number, annualRate: number,
   }
   return rows;
 }
+
+/** Return for each of the last 12 calendar months, measured from the previous month's final close. */
+export function monthlyReturns(bars: Bar[]) {
+  const out: { label: string; r: number }[] = [];
+  let start = bars[0];
+  for (let i = 1; i < bars.length; i++) {
+    const bar = bars[i];
+    const date = new Date(bar.t);
+    const next = bars[i + 1];
+    // The newest bar always closes a month, so the current month runs up to the latest price.
+    if (next && new Date(next.t).getMonth() === date.getMonth()) continue;
+    out.push({ label: date.toLocaleDateString(undefined, { month: "short", year: "2-digit" }), r: bar.close / start.close - 1 });
+    start = bar;
+  }
+  return out.slice(-12);
+}

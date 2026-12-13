@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Info } from "lucide-react";
 import { useMarket, usePortfolio, useSettings } from "@/store";
-import { allocationBy, benchmarkHistory, correlationMatrix, maxDrawdown, portfolioHistory, positions, riskMetrics } from "@/lib/finance";
+import { allocationBy, benchmarkHistory, correlationMatrix, maxDrawdown, monthlyReturns, portfolioHistory, positions, riskMetrics } from "@/lib/finance";
 import { returns, type Bar } from "@/lib/market";
 import { cn, money, pct } from "@/lib/format";
 import { Page, PageHeader, Segmented, Stat } from "@/components/ui";
@@ -181,19 +181,6 @@ function DiversBar({ v }: { v: number }) {
 function drawdownSeries(bars: Bar[]) {
   let peak = 0;
   return bars.map((b) => { peak = Math.max(peak, b.close); return { t: b.t, dd: b.close / peak - 1 }; });
-}
-
-function monthlyReturns(bars: Bar[]) {
-  const out: { label: string; r: number }[] = [];
-  let start = bars[0];
-  for (let i = 1; i < bars.length; i++) {
-    const a = new Date(bars[i - 1].t), b = new Date(bars[i].t);
-    if (a.getMonth() !== b.getMonth() || i === bars.length - 1) {
-      out.push({ label: a.toLocaleDateString(undefined, { month: "short", year: "2-digit" }), r: bars[i - 1].close / start.close - 1 });
-      start = bars[i - 1];
-    }
-  }
-  return out.slice(-12);
 }
 
 function histogram(rets: number[], bins = 24) {

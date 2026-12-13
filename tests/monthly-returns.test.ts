@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { monthlyReturns } from "../src/lib/finance";
+
+const bar = (month: number, day: number, close: number) => ({ t: new Date(2026, month, day, 12).getTime(), close });
+
+describe("monthly returns", () => {
+  it("includes the latest day in the current month", () => {
+    const out = monthlyReturns([bar(9, 30, 100), bar(10, 2, 100), bar(10, 3, 110)]);
+    expect(out.at(-1)!.r).toBeCloseTo(0.1);
+  });
+
+  it("shows a month that has only its first trading day", () => {
+    const out = monthlyReturns([bar(9, 29, 100), bar(9, 30, 120), bar(10, 2, 132)]);
+    expect(out.map((m) => Number(m.r.toFixed(4)))).toEqual([0.2, 0.1]);
+  });
+
+  it("returns nothing without two prices to compare", () => {
+    expect(monthlyReturns([])).toEqual([]);
+    expect(monthlyReturns([bar(9, 30, 100)])).toEqual([]);
+  });
+});
