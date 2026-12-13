@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import { useMatch, useNavigate } from "react-router-dom";
 import { MessageSquare, MoreHorizontal, Pin, Pencil, Trash2 } from "lucide-react";
 import { useChats } from "@/store";
@@ -90,9 +90,11 @@ export function ChatList({ query = "", onOpen }: { query?: string; onOpen?: () =
                       icon={Trash2}
                       label={confirming === c.id ? "Confirm delete" : "Delete"}
                       danger
-                      onClick={() => {
+                      onClick={(e) => {
                         // A conversation can't be brought back, so deleting takes a second click.
                         if (confirming !== c.id) return setConfirming(c.id);
+                        // The second half of a double-click arrives before the new label can be read.
+                        if (e.detail > 1) return;
                         remove(c.id);
                         setMenu(null);
                         if (activeId === c.id) go("/");
@@ -109,7 +111,7 @@ export function ChatList({ query = "", onOpen }: { query?: string; onOpen?: () =
   );
 }
 
-function MenuItem({ icon: Icon, label, onClick, danger }: { icon: typeof Pin; label: string; onClick: () => void; danger?: boolean }) {
+function MenuItem({ icon: Icon, label, onClick, danger }: { icon: typeof Pin; label: string; onClick: (e: MouseEvent) => void; danger?: boolean }) {
   return (
     <button onClick={onClick} className={cn("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm hover:bg-elevated", danger ? "text-down" : "text-fg")}>
       <Icon className="h-3.5 w-3.5" /> {label}
