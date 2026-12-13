@@ -62,6 +62,15 @@ describe("password reset", () => {
     expect((await post("/api/auth/forgot", { email: "not-an-email" })).status).toBe(400);
   });
 
+  it("rejects a very long email without running the address pattern over it", async () => {
+    const started = performance.now();
+    // Without a length check first, this backtracks for many seconds and blocks every other request.
+    const { requestPasswordReset } = await import("../server/passwordReset.js");
+    // Called directly so it doesn't use up the per-address request limit the other tests share.
+    await expect(requestPasswordReset(`a@${".".repeat(100_000)}@`)).rejects.toThrow("valid email");
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it("emails a single-use link that sets a new password and signs the user in", async () => {
     await post("/api/auth/signup", { name: "Ada", email: "ada@example.com", password: "old password" });
     expect((await post("/api/auth/forgot", { email: "ADA@example.com" })).status).toBe(200);

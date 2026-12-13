@@ -85,7 +85,8 @@ export const passwordResetAvailable = () => accountsEnabled() && (emailEnabled()
 function validEmail(input: unknown): string {
   // Strings only: coercing ["a@b.co"] into an address would slip past the per-email reset limit.
   const email = normalizeEmail(typeof input === "string" ? input : "");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > MAX_EMAIL_LENGTH) throw new AccountError("Enter a valid email address.");
+  // Length first: the pattern backtracks quadratically, so a huge body would stall the whole server.
+  if (email.length > MAX_EMAIL_LENGTH || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AccountError("Enter a valid email address.");
   return email;
 }
 
