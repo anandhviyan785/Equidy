@@ -136,8 +136,9 @@ function simulate(symbol: string, endPrice: number, vol: number, drift: number, 
     logs.push(logs[i - 1] + r);
   }
   const shift = Math.log(endPrice) - logs[logs.length - 1];
-  const today = new Date();
-  today.setUTCHours(21, 0, 0, 0); // same stamp as real daily closes
+  const now = new Date();
+  // Today's local date, stamped like a real daily close (21:00 UTC).
+  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 21));
   const bars = logs.map((l, i) => ({ t: today.getTime() - (days - 1 - i) * DAY * (7 / 5), close: Math.exp(l + shift) }));
   cache.set(key, bars);
   return bars;
