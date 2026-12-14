@@ -88,8 +88,9 @@ function withinBudget<T extends { role: string; content: string }>(messages: T[]
 // Titles also call the AI, so they get their own daily ceilings (kept separate so naming a chat never eats chat quota).
 const titlePerAccountDaily = throttle("title-day", envNumber("TITLE_DAILY_LIMIT", 300), DAY_MS);
 const titlePerIpDaily = throttle("title-day-ip", envNumber("TITLE_DAILY_LIMIT_PER_IP", 1000), DAY_MS, { byIp: true });
+const titleEveryoneDaily = throttle("title-day-global", envNumber("TITLE_DAILY_LIMIT_GLOBAL", 10_000), DAY_MS, { everyone: true });
 
-app.post("/api/title", requireAuth, throttle("title", 30), titlePerAccountDaily, titlePerIpDaily, asyncHandler(async (req, res) => {
+app.post("/api/title", requireAuth, throttle("title", 30), titlePerAccountDaily, titlePerIpDaily, titleEveryoneDaily, asyncHandler(async (req, res) => {
   if (!hasKey) return void res.status(503).json({ error: NOT_CONFIGURED });
   const body = parseBody(titleBody, req.body);
   if (!body) return void res.status(400).json({ error: "No messages to summarise." });
