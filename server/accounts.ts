@@ -134,13 +134,16 @@ export async function verifyAccount(input: { email?: string; password?: string }
   return { id: rows[0].id, email: rows[0].email, name: rows[0].name };
 }
 
+const hashKey = (key: string) => crypto.createHash("sha256").update(key).digest("hex");
+
 const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
 
 // Per-instance fallback, used when Redis isn't configured or doesn't answer.
 const attempts = new Map<string, { n: number; reset: number }>();
 const MAX_TRACKED_KEYS = 10_000;
 
-function rateLimitInMemory(key: string, max: number, windowMs: number) {
+function rateLimitInMemory(rawKey: string, max: number, windowMs: number) {
+  const key = hashKey(rawKey); // fixed size, whatever the caller sent
   const now = Date.now();
   const a = attempts.get(key);
   if (!a || a.reset < now) {
@@ -157,7 +160,7 @@ export async function rateLimit(key: string, max = 10, windowMs = 10 * 60_000): 
   if (client) {
     let count: number | null = null;
     try {
-      const hashed = `rl:${crypto.createHash("sha256").update(key).digest("hex")}`;
+      const hashed = `rl:${hashKey(key)}`;
       const pipeline = client.pipeline();
       pipeline.incr(hashed);
       pipeline.pexpire(hashed, windowMs, "NX");

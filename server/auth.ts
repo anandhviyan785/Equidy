@@ -295,7 +295,8 @@ authRouter.post("/forgot", express.json(), async (req, res) => {
   try {
     const email = (req.body as { email?: unknown } | undefined)?.email;
     await rateLimit(`forgot:${ipKey(req.ip)}`, RESET_REQUESTS_PER_IP);
-    if (typeof email === "string" && email.trim()) await rateLimit(`forgot-email:${normalizeEmail(email)}`, RESET_REQUESTS_PER_EMAIL);
+    // Longer values are rejected by requestPasswordReset; don't keep them as rate-limit keys first.
+    if (typeof email === "string" && email.trim() && email.length <= 254) await rateLimit(`forgot-email:${normalizeEmail(email)}`, RESET_REQUESTS_PER_EMAIL);
     await requestPasswordReset(email);
     res.json({ ok: true });
   } catch (err) {
