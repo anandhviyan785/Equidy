@@ -202,9 +202,8 @@ function benchVol(b: Bar[]) {
 
 const heat = (r: number) => `rgb(var(${r >= 0 ? "--up" : "--down"}) / ${Math.min(0.28, Math.abs(r) * 3 + 0.04)})`;
 // Monochrome: cell strength shows |correlation|; negative cells are hatched so sign never relies on tone alone.
-const corrColor = (c: number) => `rgb(var(--fg) / ${0.05 + Math.abs(c) * 0.4})`;
+const corrColor = (c: number) => `rgb(var(--fg) / ${0.05 + Math.abs(c) * 0.33})`;
 const corrStyle = (c: number) => ({
   background: corrColor(c),
   backgroundImage: c < 0 ? "repeating-linear-gradient(45deg, rgb(var(--bg) / .35) 0 2px, transparent 2px 6px)" : undefined,
-  color: Math.abs(c) > 0.6 ? "rgb(var(--bg))" : undefined,
 });
