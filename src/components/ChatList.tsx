@@ -67,7 +67,7 @@ export function ChatList({ query = "", onOpen }: { query?: string; onOpen?: () =
                     if (title && title !== c.title) rename(c.id, title);
                     setEditing(null);
                   }}
-                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }}
+                  onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }}
                 />
               ) : (
                 <button onClick={() => go(`/c/${c.id}`)} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left text-sm">
