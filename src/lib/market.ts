@@ -84,6 +84,16 @@ function onSharedDates(real: Bar[]): Bar[] {
 /** Number of real (non-simulated) daily bars held for a symbol, or 0. */
 export const liveDays = (symbol: string) => live.get(symbol)?.length ?? 0;
 
+/** A caption for charts and statistics that reach further back than the real data, or null. */
+export function simulatedNote(symbols: string[], days: number): string | null {
+  if (!symbols.length) return null;
+  const covered = Math.min(...symbols.map(liveDays));
+  if (covered > days) return null;
+  return covered
+    ? `Includes simulated history: real daily prices cover only the last ${covered} trading days for some holdings.`
+    : "Based partly or wholly on simulated price history.";
+}
+
 /**
  * Joins real bars onto the end of a simulated series so callers still get `days` aligned bars.
  * The simulated part is rescaled to meet the first real close, and re-dated to end the trading day before it.

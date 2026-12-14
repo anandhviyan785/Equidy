@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { history, returns, setLiveHistory } from "../src/lib/market";
+import { history, returns, setLiveHistory, simulatedNote } from "../src/lib/market";
 
 // 2026-11-02 is a Monday.
 const day = (d: number) => Date.UTC(2026, 10, d, 21);
@@ -26,5 +26,16 @@ describe("real price histories", () => {
     setLiveHistory("DDD", bars([5, 6, 9]));
 
     expect(history("CCC", 100, 0.2, 0.08, 1, 20).at(-1)!.t).toBe(day(9));
+  });
+});
+
+describe("simulated history note", () => {
+  it("appears only when the chart reaches further back than the real data", () => {
+    setLiveHistory("EEE", bars([2, 3, 4, 5, 6]));
+
+    expect(simulatedNote(["EEE"], 4)).toBeNull();
+    expect(simulatedNote(["EEE"], 63)).toContain("last 5 trading days");
+    expect(simulatedNote(["EEE", "NOPE"], 4)).toContain("simulated");
+    expect(simulatedNote([], 63)).toBeNull();
   });
 });

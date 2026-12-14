@@ -4,7 +4,7 @@ import { Plus, Pencil, Trash2, Briefcase, ArrowUpDown } from "lucide-react";
 import { BY_SYMBOL, type Security } from "@/data/securities";
 import { useMarket, usePortfolio } from "@/store";
 import { allocationBy, benchmarkHistory, portfolioHistory, positions, summarize, type Holding, type PositionView } from "@/lib/finance";
-import { RANGES, sliceRange, type Range } from "@/lib/market";
+import { RANGES, simulatedNote, sliceRange, type Range } from "@/lib/market";
 import { cn, money, pct, price, tone, shareCount } from "@/lib/format";
 import { Change, Empty, Modal, Page, PageHeader, Segmented, Stat } from "@/components/ui";
 import { Donut, PriceChart } from "@/components/charts";
@@ -40,6 +40,7 @@ export function PortfolioPage() {
     [rows, sort],
   );
   const rangeChange = series.length > 1 ? series[series.length - 1].close / series[0].close - 1 : 0;
+  const simulated = simulatedNote([...rows.map((r) => r.symbol), ...(compare ? ["SPY"] : [])], series.length - 1);
 
   return (
     <Page wide>
@@ -84,6 +85,7 @@ export function PortfolioPage() {
                 </div>
               </div>
               <PriceChart data={series} valueFormat="money" height={290} compare={compare ? { label: "SPY", data: sliceRange(bench, range).slice(-series.length) } : undefined} />
+              {simulated && <p className="mt-2 text-[11px] text-muted">{simulated}</p>}
             </div>
             <div className="card p-5">
               <div className="mb-4 flex items-center justify-between">

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Info } from "lucide-react";
 import { useMarket, usePortfolio, useSettings } from "@/store";
 import { allocationBy, benchmarkHistory, correlationMatrix, maxDrawdown, monthlyReturns, portfolioHistory, positions, riskMetrics } from "@/lib/finance";
-import { returns, type Bar } from "@/lib/market";
+import { returns, simulatedNote, type Bar } from "@/lib/market";
 import { cn, money, pct } from "@/lib/format";
 import { Page, PageHeader, Segmented, Stat } from "@/components/ui";
 import { ReturnBars } from "@/components/charts";
@@ -35,6 +35,8 @@ export function StatisticsPage() {
   const corr = useMemo(() => correlationMatrix(symbols, days), [symbols.join(), days, historyVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const contrib = rows.map((r) => ({ name: r.symbol, value: r.pnlPct })).sort((a, b) => b.value - a.value);
 
+  const simulated = simulatedNote([...rows.map((r) => r.symbol), "SPY"], days);
+
   if (!m) {
     return (
       <Page>
@@ -58,6 +60,7 @@ export function StatisticsPage() {
         }
       />
 
+      {simulated && <p className="mb-3 text-xs text-muted">{simulated}</p>}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Annualised return" value={<span className={m.annualReturn >= 0 ? "text-up" : "text-down"}>{pct(m.annualReturn)}</span>} sub={<>S&P 500 {pct(m.benchmarkReturn)}</>} />
         <Stat label="Volatility" value={pct(m.volatility, 1, false)} sub="Annualised std. deviation" />
