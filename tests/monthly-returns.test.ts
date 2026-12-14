@@ -14,6 +14,11 @@ describe("monthly returns", () => {
     expect(out.map((m) => Number(m.r.toFixed(4)))).toEqual([0.2, 0.1]);
   });
 
+  it("leaves out the partly covered first month when fewer months are asked for", () => {
+    const out = monthlyReturns([bar(8, 15, 100), bar(8, 30, 105), bar(9, 30, 126), bar(10, 2, 126)], 2);
+    expect(out.map((m) => Number(m.r.toFixed(4)))).toEqual([0.2, 0]);
+  });
+
   it("returns nothing without two prices to compare", () => {
     expect(monthlyReturns([])).toEqual([]);
     expect(monthlyReturns([bar(9, 30, 100)])).toEqual([]);

@@ -210,8 +210,11 @@ export function compound(principal: number, monthly: number, annualRate: number,
   return rows;
 }
 
-/** Return for each of the last 12 calendar months, measured from the previous month's final close. */
-export function monthlyReturns(bars: Bar[]) {
+/**
+ * Return for each of the last `months` calendar months, measured from the previous month's final close.
+ * Pass more history than is shown: the first month in `bars` is only partly covered.
+ */
+export function monthlyReturns(bars: Bar[], months = 12) {
   const out: { label: string; r: number }[] = [];
   let start = bars[0];
   for (let i = 1; i < bars.length; i++) {
@@ -223,5 +226,5 @@ export function monthlyReturns(bars: Bar[]) {
     out.push({ label: date.toLocaleDateString(undefined, { month: "short", year: "2-digit" }), r: bar.close / start.close - 1 });
     start = bar;
   }
-  return out.slice(-12);
+  return out.slice(-months);
 }

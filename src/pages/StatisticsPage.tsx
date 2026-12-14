@@ -12,6 +12,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 
 const WINDOWS = { "3M": 63, "6M": 126, "1Y": 252, "2Y": 503 } as const;
 type Win = keyof typeof WINDOWS;
+const MONTHS: Record<Win, number> = { "3M": 3, "6M": 6, "1Y": 12, "2Y": 12 };
 
 export function StatisticsPage() {
   const holdings = usePortfolio((s) => s.holdings);
@@ -27,7 +28,8 @@ export function StatisticsPage() {
   const bench = useMemo(() => benchmarkHistory().slice(-days - 1), [days, historyVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMemo(() => riskMetrics(port, bench, rows.map((r) => r.weight), riskFree), [port, bench, rows, riskFree]);
   const drawdown = useMemo(() => drawdownSeries(port), [port]);
-  const monthly = useMemo(() => monthlyReturns(port), [port]);
+  // From the full history, so the oldest month shown is a whole one.
+  const monthly = useMemo(() => monthlyReturns(portfolioHistory(holdings), MONTHS[win]), [holdings, win, historyVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const hist = useMemo(() => histogram(returns(port)), [port]);
   const symbols = rows.slice(0, 8).map((r) => r.symbol);
   const corr = useMemo(() => correlationMatrix(symbols, days), [symbols.join(), days, historyVersion]); // eslint-disable-line react-hooks/exhaustive-deps
