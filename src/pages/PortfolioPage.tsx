@@ -41,6 +41,12 @@ export function PortfolioPage() {
   );
   // A newly chosen column starts largest first; pressing it again reverses it.
   const sortBy = (key: SortKey) => setSort({ key, dir: sort.key === key ? (-sort.dir as 1 | -1) : -1 });
+  // The benchmark ends on its live price too, so both lines cover the same span.
+  const benchSeries = useMemo(() => {
+    const s = sliceRange(bench, range).slice(-series.length);
+    const spy = prices.SPY?.price;
+    return spy && s.length ? [...s.slice(0, -1), { t: Date.now(), close: spy }] : s;
+  }, [bench, range, series.length, prices.SPY?.price]);
   const rangeChange = series.length > 1 ? series[series.length - 1].close / series[0].close - 1 : 0;
   const simulated = simulatedNote([...rows.map((r) => r.symbol), ...(compare ? ["SPY"] : [])], series.length - 1);
 
@@ -86,7 +92,7 @@ export function PortfolioPage() {
                   <Segmented value={range} options={RANGES.filter((r) => r !== "1D")} onChange={setRange} size="xs" />
                 </div>
               </div>
-              <PriceChart data={series} valueFormat="money" height={290} compare={compare ? { label: "SPY", data: sliceRange(bench, range).slice(-series.length) } : undefined} />
+              <PriceChart data={series} valueFormat="money" height={290} compare={compare ? { label: "SPY", data: benchSeries } : undefined} />
               {simulated && <p className="mt-2 text-[11px] text-muted">{simulated}</p>}
             </div>
             <div className="card p-5">
