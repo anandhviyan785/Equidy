@@ -2,6 +2,7 @@ import { useMemo, useState, type MouseEvent } from "react";
 import { useMatch, useNavigate } from "react-router-dom";
 import { MessageSquare, MoreHorizontal, Pin, Pencil, Trash2 } from "lucide-react";
 import { useChats } from "@/store";
+import { stop } from "@/lib/chatRunner";
 import { cn } from "@/lib/format";
 
 function groupLabel(t: number) {
@@ -100,6 +101,7 @@ export function ChatList({ query = "", onOpen }: { query?: string; onOpen?: () =
                         if (confirming !== c.id) return setConfirming(c.id);
                         // The second half of a double-click arrives before the new label can be read.
                         if (e.detail > 1) return;
+                        stop(c.id); // or its reply keeps generating, and counting against the limit
                         remove(c.id);
                         setMenu(null);
                         if (activeId === c.id) go("/");

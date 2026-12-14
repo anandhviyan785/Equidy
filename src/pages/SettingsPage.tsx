@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun, Monitor, Cpu, WifiOff, RefreshCw, Download, Trash2, RotateCcw } from "lucide-react";
 import { useChats, usePortfolio, useSettings, type Theme } from "@/store";
+import { stopAll } from "@/lib/chatRunner";
 import { aiStatus, type AIStatus, type Services } from "@/lib/ai";
 import { cn } from "@/lib/format";
 import { Page, PageHeader, Segmented, Toggle } from "@/components/ui";
@@ -127,7 +128,7 @@ export function SettingsPage() {
           </Row>
           <Row label="Delete all conversations">
             {confirm === "chats" ? (
-              <div className="flex gap-2"><button className="btn-ghost" onClick={() => setConfirm(null)}>Cancel</button><button className="btn bg-down text-white" onClick={() => { clearChats(); setConfirm(null); }}>Delete all</button></div>
+              <div className="flex gap-2"><button className="btn-ghost" onClick={() => setConfirm(null)}>Cancel</button><button className="btn bg-down text-white" onClick={() => { stopAll(); clearChats(); setConfirm(null); }}>Delete all</button></div>
             ) : <button className="btn-outline text-down" onClick={() => setConfirm("chats")}><Trash2 className="h-4 w-4" /> Delete</button>}
           </Row>
         </Section>

@@ -76,6 +76,10 @@ export function stop(conversationId: string) {
   controllers.get(conversationId)?.abort();
 }
 
+export function stopAll() {
+  for (const ctrl of controllers.values()) ctrl.abort();
+}
+
 export function regenerate(conversationId: string) {
   const conv = useChats.getState().conversations.find((c) => c.id === conversationId);
   const last = conv?.messages[conv.messages.length - 1];
