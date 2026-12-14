@@ -105,6 +105,11 @@ describe("offline compound answer", () => {
     expect(ask("500")).toContain("Example: $500 upfront + $500/month");
   });
 
+  it("reads amounts written in words, and doesn't start from a target", () => {
+    expect(answer("How does $2 million grow at 7% for 20 years with compound interest?", snap)).toContain("Example: $2,000,000 upfront");
+    expect(answer("If I invest 10000 at 7% compound interest, when do I reach $100,000?", snap)).toContain("Example: $10,000 upfront");
+  });
+
   it("recognises the app's own example question", () => {
     const q = "If I invest $15,000 plus $400 per month at 8% for 25 years, what do I end up with?";
     expect(answer(q, snap)).toContain("Example: $15,000 upfront + $400/month");

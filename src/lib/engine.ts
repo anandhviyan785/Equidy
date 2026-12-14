@@ -173,10 +173,12 @@ function compoundAnswer(q: string): string {
   const years = yearsM ? parseInt(yearsM[1]) : 30;
   const monthly = monthlyM ? parseFloat(monthlyM[1].replace(/,/g, "")) : 500;
   // What is left once the other figures are removed holds the starting amount, which may be $0.
-  const rest = [monthlyM, rateM, yearsM].reduce((text, m) => (m ? text.replace(m[0], " ") : text), q);
-  const amounts = [...rest.matchAll(/(\$\s?)?(\d[\d,]*(?:\.\d+)?)\s?([km]\b)?/gi)].map((m) => ({
+  const rest = [monthlyM, rateM, yearsM]
+    .reduce((text, m) => (m ? text.replace(m[0], " ") : text), q)
+    .replace(/\b(reach|hit|target|goal of)\s+\$?\s?\d[\d,]*(?:\.\d+)?(?:\s?(k|thousand|mm?|mil|million)\b)?/gi, " ");
+  const amounts = [...rest.matchAll(/(\$\s?)?(\d[\d,]*(?:\.\d+)?)(?:\s?(k|thousand|mm?|mil|million)\b)?/gi)].map((m) => ({
     dollars: !!m[1],
-    value: parseFloat(m[2].replace(/,/g, "")) * (m[3]?.toLowerCase() === "k" ? 1e3 : m[3] ? 1e6 : 1),
+    value: parseFloat(m[2].replace(/,/g, "")) * (!m[3] ? 1 : /^(k|thousand)$/i.test(m[3]) ? 1e3 : 1e6),
   }));
   const principal = (amounts.find((a) => a.dollars) ?? amounts.find((a) => a.value >= 100))?.value ?? 10_000;
   const rows = compound(principal, monthly, rate, years);
