@@ -49,12 +49,36 @@ function marketShocks(days: number): number[] {
 
 // Real daily closes (from Alpha Vantage via the server) replace the simulated series where available.
 const live = new Map<string, Bar[]>();
+// Finished series (simulated plus real). Rebuilt whenever real data arrives for any symbol.
+const merged = new Map<string, Bar[]>();
 
 /** Registers real daily closes for a symbol; later history() calls use them. */
 export function setLiveHistory(symbol: string, bars: Bar[]) {
   if (bars.length < 2) return;
   live.set(symbol, bars);
-  for (const k of [...cache.keys()]) if (k.startsWith(`${symbol}_`)) cache.delete(k);
+  merged.clear();
+}
+
+const utcDay = (t: number) => Math.floor(t / DAY);
+
+/**
+ * Puts a real series on the dates covered by all real series, carrying the last close over missing days.
+ * Each symbol is cached separately, so one can end a day before another; returns are compared by
+ * position, and would otherwise pair one day's move with the next day's.
+ */
+function onSharedDates(real: Bar[]): Bar[] {
+  const calendar = new Map<number, number>();
+  for (const series of live.values()) for (const b of series) calendar.set(utcDay(b.t), b.t);
+  const closes = new Map(real.map((b) => [utcDay(b.t), b.close]));
+  const first = utcDay(real[0].t);
+  let close = real[0].close;
+  return [...calendar]
+    .filter(([day]) => day >= first)
+    .sort((a, b) => a[0] - b[0])
+    .map(([day, t]) => {
+      close = closes.get(day) ?? close;
+      return { t, close };
+    });
 }
 
 /** Number of real (non-simulated) daily bars held for a symbol, or 0. */
@@ -78,12 +102,12 @@ export function mergeHistory(sim: Bar[], real: Bar[], days: number): Bar[] {
 /** Daily closes for `days` trading days: real where available, otherwise simulated to end today at `endPrice`. */
 export function history(symbol: string, endPrice: number, vol: number, drift: number, beta = 1, days = 504): Bar[] {
   const key = `${symbol}_${days}`;
-  const hit = cache.get(key);
+  const hit = merged.get(key);
   if (hit) return hit;
   const sim = simulate(symbol, endPrice, vol, drift, beta, days);
   const real = live.get(symbol);
-  const bars = real ? mergeHistory(sim, real, days) : sim;
-  cache.set(key, bars);
+  const bars = real ? mergeHistory(sim, onSharedDates(real), days) : sim;
+  merged.set(key, bars);
   return bars;
 }
 

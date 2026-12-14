@@ -1,5 +1,5 @@
 import { BY_SYMBOL, type Sector } from "@/data/securities";
-import { history, returns, type Bar } from "./market";
+import { history, liveDays, returns, type Bar } from "./market";
 
 export interface Holding {
   id: string;
@@ -84,10 +84,12 @@ export function portfolioHistory(holdings: Holding[], days = 504): Bar[] {
     .filter((h) => BY_SYMBOL[h.symbol])
     .map((h) => {
       const s = BY_SYMBOL[h.symbol];
-      return { shares: h.shares, bars: history(s.symbol, s.price, s.vol, s.drift, s.beta, days) };
+      return { symbol: s.symbol, shares: h.shares, bars: history(s.symbol, s.price, s.vol, s.drift, s.beta, days) };
     });
   if (!series.length) return [];
-  return series[0].bars.map((b, i) => ({ t: b.t, close: sum(series.map((s) => s.shares * s.bars[i].close)) }));
+  // Dates come from a holding with real history where there is one.
+  const clock = series.find((s) => liveDays(s.symbol)) ?? series[0];
+  return clock.bars.map((b, i) => ({ t: b.t, close: sum(series.map((s) => s.shares * s.bars[i].close)) }));
 }
 
 export function benchmarkHistory(days = 504): Bar[] {
