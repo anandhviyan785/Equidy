@@ -166,17 +166,19 @@ function compare(a: Security, b: Security, snap: Snapshot): string {
 }
 
 function compoundAnswer(q: string): string {
-  const amounts = [...q.matchAll(/\$?\s?(\d[\d,]*(?:\.\d+)?)\s?(k|K|m|M)?/g)].map((m) => {
-    const v = parseFloat(m[1].replace(/,/g, ""));
-    return m[2]?.toLowerCase() === "k" ? v * 1e3 : m[2]?.toLowerCase() === "m" ? v * 1e6 : v;
-  });
   const rateM = q.match(/(\d+(?:\.\d+)?)\s?%/);
   const yearsM = q.match(/(\d+)\s?(years|yrs|year)/i);
   const monthlyM = q.match(/\$?\s?(\d[\d,]*)\s?(?:\/|per|a|each)\s?month/i);
   const rate = rateM ? parseFloat(rateM[1]) / 100 : 0.07;
   const years = yearsM ? parseInt(yearsM[1]) : 30;
   const monthly = monthlyM ? parseFloat(monthlyM[1].replace(/,/g, "")) : 500;
-  const principal = amounts.find((v) => v >= 100 && v !== monthly && v !== years) ?? 10_000;
+  // What is left once the other figures are removed holds the starting amount, which may be $0.
+  const rest = [monthlyM, rateM, yearsM].reduce((text, m) => (m ? text.replace(m[0], " ") : text), q);
+  const amounts = [...rest.matchAll(/(\$\s?)?(\d[\d,]*(?:\.\d+)?)\s?([km]\b)?/gi)].map((m) => ({
+    dollars: !!m[1],
+    value: parseFloat(m[2].replace(/,/g, "")) * (m[3]?.toLowerCase() === "k" ? 1e3 : m[3] ? 1e6 : 1),
+  }));
+  const principal = (amounts.find((a) => a.dollars) ?? amounts.find((a) => a.value >= 100))?.value ?? 10_000;
   const rows = compound(principal, monthly, rate, years);
   const last = rows[rows.length - 1];
   const pick = rows.filter((r) => r.year % Math.max(1, Math.round(years / 6)) === 0 || r.year === years);
@@ -352,7 +354,7 @@ export function answer(question: string, snap: Snapshot): string {
   // "Hi, analyse Apple" gets a friendly hello before the analysis.
   const hello = /^(hi|hello|hey|good (morning|afternoon|evening))\b/i.test(question.trim()) ? `Hi${first ? ` ${first}` : ""}! 👋 Happy to help with that.\n\n` : "";
   let body: string;
-  if (/\b(compound|interest|grow|future value|invest \$?\d|rule of 72)\b/.test(q) && !tickers.length) body = compoundAnswer(question);
+  if (/\b(compound|interest|grow|future value|invest \$?\d[\d,]*|rule of 72)\b/.test(q) && !tickers.length) body = compoundAnswer(question);
   else if (/(\bvs\.?\b|versus|compare)/.test(q) && tickers.length >= 2) body = compare(tickers[0], tickers[1], snap);
   else if (/\b(my|portfolio|holdings|allocation|rebalanc|risk(y)?)\b/.test(q) && /(portfolio|holding|allocation|rebalanc|my (risk|investments?))/.test(q)) body = portfolioAnswer(snap);
   else if (tickers.length) body = tickers.slice(0, 2).map((t) => analyzeCompany(t, snap)).join("\n\n---\n\n");

@@ -91,3 +91,22 @@ describe("conversation", () => {
     expect(answer("Explain how compound interest works", snap)).toContain("compound interest");
   });
 });
+
+describe("offline compound answer", () => {
+  const snap = { userName: "", rows: [], total: { value: 0, dayChange: 0, dayChangePct: 0 } } as unknown as Parameters<typeof answer>[1];
+  const ask = (principal: string) =>
+    answer(`If I invest $${principal} plus $500 per month at 7% for 10 years, how does compound interest grow it?`, snap);
+
+  it("keeps a $0 starting amount", () => {
+    expect(ask("0")).toContain("Example: $0 upfront + $500/month");
+  });
+
+  it("keeps a starting amount equal to the monthly one", () => {
+    expect(ask("500")).toContain("Example: $500 upfront + $500/month");
+  });
+
+  it("recognises the app's own example question", () => {
+    const q = "If I invest $15,000 plus $400 per month at 8% for 25 years, what do I end up with?";
+    expect(answer(q, snap)).toContain("Example: $15,000 upfront + $400/month");
+  });
+});
