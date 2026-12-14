@@ -222,8 +222,9 @@ export function monthlyReturns(bars: Bar[], months = 12) {
     const date = new Date(bar.t);
     const next = bars[i + 1];
     // The newest bar always closes a month, so the current month runs up to the latest price.
-    if (next && new Date(next.t).getMonth() === date.getMonth()) continue;
-    out.push({ label: date.toLocaleDateString(undefined, { month: "short", year: "2-digit" }), r: bar.close / start.close - 1 });
+    // Daily closes are stamped 21:00 UTC, which is already the next day east of UTC+3.
+    if (next && new Date(next.t).getUTCMonth() === date.getUTCMonth()) continue;
+    out.push({ label: date.toLocaleDateString(undefined, { month: "short", year: "2-digit", timeZone: "UTC" }), r: bar.close / start.close - 1 });
     start = bar;
   }
   return out.slice(-months);
