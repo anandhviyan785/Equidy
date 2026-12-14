@@ -59,6 +59,8 @@ export function setLiveHistory(symbol: string, bars: Bar[]) {
   merged.clear();
 }
 
+// Crypto also trades on US market holidays, so it doesn't set the calendar when stock data exists.
+const CRYPTO = new Set(["BTC", "ETH"]);
 const utcDay = (t: number) => Math.floor(t / DAY);
 
 /**
@@ -68,7 +70,8 @@ const utcDay = (t: number) => Math.floor(t / DAY);
  */
 function onSharedDates(real: Bar[]): Bar[] {
   const calendar = new Map<number, number>();
-  for (const series of live.values()) for (const b of series) calendar.set(utcDay(b.t), b.t);
+  const stocks = [...live].filter(([symbol]) => !CRYPTO.has(symbol));
+  for (const [, series] of stocks.length ? stocks : live) for (const b of series) calendar.set(utcDay(b.t), b.t);
   const closes = new Map(real.map((b) => [utcDay(b.t), b.close]));
   const first = utcDay(real[0].t);
   let close = real[0].close;
