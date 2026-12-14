@@ -39,6 +39,8 @@ export function PortfolioPage() {
     () => [...rows].sort((a, b) => (sort.key === "symbol" ? a.symbol.localeCompare(b.symbol) : a[sort.key] - b[sort.key]) * sort.dir),
     [rows, sort],
   );
+  // A newly chosen column starts largest first; pressing it again reverses it.
+  const sortBy = (key: SortKey) => setSort({ key, dir: sort.key === key ? (-sort.dir as 1 | -1) : -1 });
   const rangeChange = series.length > 1 ? series[series.length - 1].close / series[0].close - 1 : 0;
   const simulated = simulatedNote([...rows.map((r) => r.symbol), ...(compare ? ["SPY"] : [])], series.length - 1);
 
@@ -108,9 +110,9 @@ export function PortfolioPage() {
                     <th className="px-4 py-2.5 text-right font-medium">Shares</th>
                     <th className="px-4 py-2.5 text-right font-medium">Avg cost (USD)</th>
                     <th className="px-4 py-2.5 text-right font-medium">Price (USD)</th>
-                    <Th right onClick={() => setSort({ key: "dayChangePct", dir: (-sort.dir) as 1 | -1 })}>Today</Th>
-                    <Th right onClick={() => setSort({ key: "value", dir: (-sort.dir) as 1 | -1 })}>Value</Th>
-                    <Th right onClick={() => setSort({ key: "pnlPct", dir: (-sort.dir) as 1 | -1 })}>P/L</Th>
+                    <Th right onClick={() => sortBy("dayChangePct")}>Today</Th>
+                    <Th right onClick={() => sortBy("value")}>Value</Th>
+                    <Th right onClick={() => sortBy("pnlPct")}>P/L</Th>
                     <th className="px-4 py-2.5 text-right font-medium">Weight</th>
                     <th className="w-20 px-4 py-2.5" />
                   </tr>
