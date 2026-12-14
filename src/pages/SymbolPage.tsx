@@ -99,7 +99,7 @@ export function SymbolPage() {
           </dl>
           {held && (
             <div className="mt-4 rounded-xl bg-elevated p-3 text-xs">
-              You own <b>{shareCount(held.shares)}</b> shares · value <span className="num font-medium">{money(held.shares * p.price)}</span> · <Change value={p.price / held.costBasis - 1} />
+              You own <b>{shareCount(held.shares)}</b> {held.shares === 1 ? "share" : "shares"} · value <span className="num font-medium">{money(held.shares * p.price)}</span> · <Change value={p.price / held.costBasis - 1} />
             </div>
           )}
         </div>
