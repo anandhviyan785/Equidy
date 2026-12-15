@@ -59,7 +59,7 @@ export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticke
         aria-label={placeholder.replace("…", "")}
       />
       {open && q.trim() && results.length === 0 && (
-        <div className="card glass glass-thick absolute z-30 mt-1.5 w-full px-3.5 py-3 text-sm text-muted">{added ? `${added} is already on your list.` : `No stocks match "${q.trim()}".`}</div>
+        <div role="status" className="card glass glass-thick absolute z-30 mt-1.5 w-full px-3.5 py-3 text-sm text-muted">{added ? `${added} is already on your list.` : `No stocks match "${q.trim()}".`}</div>
       )}
       {open && results.length > 0 && (
         <ul id={listId} role="listbox" className="card glass glass-thick absolute z-30 mt-1.5 max-h-72 w-full overflow-y-auto p-1">
