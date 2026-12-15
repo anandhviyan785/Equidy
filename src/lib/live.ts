@@ -45,7 +45,8 @@ export async function ensureHistory(symbol: string): Promise<void> {
     if (!bars || bars.length < 2) return;
     setLiveHistory(symbol, bars);
     useMarket.getState().applyHistory(symbol, { price: bars[bars.length - 1].close, prevClose: bars[bars.length - 2].close, asOf: bars[bars.length - 1].t });
-  } catch {
+  } catch (err) {
+    console.warn("[equidy] history load failed:", symbol, err);
     historyRequested.delete(symbol); // try again next time it's needed
   }
 }
@@ -99,7 +100,8 @@ export function getIntel(symbol: string): Promise<CompanyIntel | null> {
   if (!p) {
     p = services()
       .then((svc) => (svc?.intel ? api<{ intel: CompanyIntel | null }>(`/api/intel/${encodeURIComponent(symbol)}`).then((r) => r.intel) : null))
-      .catch(() => {
+      .catch((err) => {
+        console.warn("[equidy] intel load failed:", symbol, err);
         intelCache.delete(symbol);
         return null;
       });
@@ -113,7 +115,8 @@ let newsPromise: Promise<NewsItem[]> | null = null;
 export function getMarketNews(): Promise<NewsItem[]> {
   newsPromise ??= services()
     .then((svc) => (svc?.intel ? api<{ news: NewsItem[] }>("/api/intel/news").then((r) => r.news) : []))
-    .catch(() => {
+    .catch((err) => {
+      console.warn("[equidy] market news load failed:", err);
       newsPromise = null;
       return [];
     });
