@@ -43,7 +43,7 @@ export function PortfolioPage() {
   const sortBy = (key: SortKey) => setSort({ key, dir: sort.key === key ? (-sort.dir as 1 | -1) : -1 });
   // The benchmark ends on its live price too, so both lines cover the same span.
   const benchSeries = useMemo(() => {
-    const s = sliceRange(bench, range).slice(-series.length);
+    const s = series.length ? sliceRange(bench, range).slice(-series.length) : [];
     const spy = prices.SPY?.price;
     return spy && s.length ? [...s.slice(0, -1), { t: Date.now(), close: spy }] : s;
   }, [bench, range, series.length, prices.SPY?.price]);
