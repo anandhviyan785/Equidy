@@ -5,7 +5,9 @@ import { useMarket } from "@/store";
 import { cn, price } from "@/lib/format";
 import { Change } from "./ui";
 
-export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticker or company…", autoFocus }: { onPick: (s: Security) => void; exclude?: string[]; placeholder?: string; autoFocus?: boolean }) {
+const NO_SYMBOLS: string[] = []; // stable identity so the results memo isn't rebuilt every render
+
+export function SymbolSearch({ onPick, exclude = NO_SYMBOLS, placeholder = "Search ticker or company…", autoFocus }: { onPick: (s: Security) => void; exclude?: string[]; placeholder?: string; autoFocus?: boolean }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -44,7 +46,7 @@ export function SymbolSearch({ onPick, exclude = [], placeholder = "Search ticke
         onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }}
         onKeyDown={(e) => {
           // On a closed list an arrow only opens it, so no row is skipped.
-          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); if (open) setHi((h) => Math.min(h + 1, results.length - 1)); }
+          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); if (open) setHi((h) => Math.max(0, Math.min(h + 1, results.length - 1))); }
           if (e.key === "ArrowUp") { e.preventDefault(); setOpen(true); if (open) setHi((h) => Math.max(h - 1, 0)); }
           // After a pick the list is closed but focus stays here; Enter must not add another symbol.
           if (e.key === "Enter" && open && results[hi]) { e.preventDefault(); pick(results[hi]); }
