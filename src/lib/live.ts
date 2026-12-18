@@ -14,6 +14,8 @@ export async function services(): Promise<Services | null> {
 }
 
 const REALTIME_REFRESH_MS = 60_000;
+const HEALTH_RETRY_MS = 15_000;
+const HEALTH_MAX_RETRIES = 6; // a server with no live services also reports null; don't poll forever
 const SLOW_REFRESH_MS = 30 * 60_000; // Alpha Vantage free tier: 25 requests a day
 
 type QuoteResponse = { quotes: Record<string, { price: number; prevClose: number; asOf?: number; source: "alphavantage" | "finnhub" }> };
@@ -39,7 +41,11 @@ export async function ensureHistory(symbol: string): Promise<void> {
   if (historyRequested.has(symbol)) return;
   historyRequested.add(symbol);
   const svc = await services();
-  if (!svc?.history) return;
+  if (!svc) {
+    historyRequested.delete(symbol); // health check failed or timed out: try again next time it's needed
+    return;
+  }
+  if (!svc.history) return;
   try {
     const { bars } = await api<{ bars: Bar[] | null }>(`/api/market/history/${encodeURIComponent(symbol)}`);
     if (!bars || bars.length < 2) return;
@@ -56,15 +62,28 @@ export function useLiveMarket() {
   const holdingSymbols = usePortfolio((s) => s.holdings.map((h) => h.symbol).join(","));
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
-    void services().then((svc) => {
-      if (cancelled || !svc?.quotes) return;
-      void refreshQuotes(svc);
-      timer = setInterval(() => document.visibilityState === "visible" && void refreshQuotes(svc), svc.quotesRealtime ? REALTIME_REFRESH_MS : SLOW_REFRESH_MS);
-    });
+    let retries = 0;
+    const start = () => {
+      void services().then((svc) => {
+        if (cancelled) return;
+        if (!svc) {
+          if (retries++ >= HEALTH_MAX_RETRIES) return;
+          // Health check failed or timed out (e.g. a cold start): ask again instead of staying simulated all session.
+          retry = setTimeout(start, HEALTH_RETRY_MS);
+          return;
+        }
+        if (!svc.quotes) return;
+        void refreshQuotes(svc);
+        timer = setInterval(() => document.visibilityState === "visible" && void refreshQuotes(svc), svc.quotesRealtime ? REALTIME_REFRESH_MS : SLOW_REFRESH_MS);
+      });
+    };
+    start();
     return () => {
       cancelled = true;
       if (timer) clearInterval(timer);
+      if (retry) clearTimeout(retry);
     };
   }, []);
   useEffect(() => {
