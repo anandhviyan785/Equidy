@@ -84,8 +84,8 @@ export function SymbolSearch({ onPick, exclude = NO_SYMBOLS, placeholder = "Sear
                 >
                   <span className="w-14 font-mono text-xs font-semibold">{s.symbol}</span>
                   <span className="min-w-0 flex-1 truncate text-sm">{s.name}</span>
-                  <span className="num text-xs">{price(p.price)}</span>
-                  <Change value={p.price / p.prevClose - 1} className="w-16 text-right text-xs" />
+                  <span className="num text-xs">{p ? price(p.price) : "—"}</span>
+                  {p && p.prevClose > 0 && <Change value={p.price / p.prevClose - 1} className="w-16 text-right text-xs" />}
                 </button>
               </li>
             );
