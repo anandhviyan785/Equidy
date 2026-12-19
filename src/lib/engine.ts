@@ -170,7 +170,7 @@ function compoundAnswer(q: string): string {
   const yearsM = q.match(/(\d+)\s?(years|yrs|year)/i);
   const monthlyM = q.match(/\$?\s?(\d[\d,]*)\s?(?:\/|per|a|each)\s?month/i);
   const rate = rateM ? parseFloat(rateM[1]) / 100 : 0.07;
-  const years = yearsM ? Math.max(1, parseInt(yearsM[1])) : 30; // "0 years" would leave no rows to summarise
+  const years = yearsM ? Math.max(1, parseInt(yearsM[1], 10)) : 30; // "0 years" would leave no rows to summarise
   const monthly = monthlyM ? parseFloat(monthlyM[1].replace(/,/g, "")) : 500;
   // What is left once the other figures are removed holds the starting amount, which may be $0.
   const rest = [monthlyM, rateM, yearsM]
