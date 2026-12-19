@@ -69,6 +69,7 @@ const utcDay = (t: number) => Math.floor(t / DAY);
  * position, and would otherwise pair one day's move with the next day's.
  */
 function onSharedDates(real: Bar[]): Bar[] {
+  if (!real.length) return real;
   const calendar = new Map<number, number>();
   const stocks = [...live].filter(([symbol]) => !CRYPTO.has(symbol));
   for (const [, series] of stocks.length ? stocks : live) for (const b of series) calendar.set(utcDay(b.t), b.t);
