@@ -118,7 +118,10 @@ export function getIntel(symbol: string): Promise<CompanyIntel | null> {
   let p = intelCache.get(symbol);
   if (!p) {
     p = services()
-      .then((svc) => (svc?.intel ? api<{ intel: CompanyIntel | null }>(`/api/intel/${encodeURIComponent(symbol)}`).then((r) => r.intel) : null))
+      .then((svc) => {
+        if (!svc) intelCache.delete(symbol); // health check failed: don't cache "no intel" for the whole session
+        return svc?.intel ? api<{ intel: CompanyIntel | null }>(`/api/intel/${encodeURIComponent(symbol)}`).then((r) => r.intel) : null;
+      })
       .catch((err) => {
         console.warn("[equidy] intel load failed:", symbol, err);
         intelCache.delete(symbol);
@@ -133,7 +136,10 @@ let newsPromise: Promise<NewsItem[]> | null = null;
 
 export function getMarketNews(): Promise<NewsItem[]> {
   newsPromise ??= services()
-    .then((svc) => (svc?.intel ? api<{ news: NewsItem[] }>("/api/intel/news").then((r) => r.news) : []))
+    .then((svc) => {
+      if (!svc) newsPromise = null; // health check failed: allow a retry on the next call
+      return svc?.intel ? api<{ news: NewsItem[] }>("/api/intel/news").then((r) => r.news) : [];
+    })
     .catch((err) => {
       console.warn("[equidy] market news load failed:", err);
       newsPromise = null;
