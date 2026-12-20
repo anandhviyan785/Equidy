@@ -104,6 +104,7 @@ export function simulatedNote(symbols: string[], days: number): string | null {
  */
 export function mergeHistory(sim: Bar[], real: Bar[], days: number): Bar[] {
   const tail = real.slice(-days);
+  if (tail.length === 0) return sim.slice(-days);
   const k = days - tail.length;
   if (k <= 0) return tail;
   const anchor = sim[k]?.close ?? sim[sim.length - 1].close;
