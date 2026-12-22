@@ -250,7 +250,7 @@ function HoldingForm({ state, onDone }: { state: { mode: "add" } | { mode: "edit
       )}
       {valid && sec && (
         <div className="rounded-xl bg-elevated px-3 py-2.5 text-xs text-muted">
-          Position value <span className="num font-medium text-fg">{money(Number(shares) * (prices[sec.symbol]?.price ?? Number(cost)))}</span> · cost{" "}
+          Position value <span className="num font-medium text-fg">{prices[sec.symbol] ? money(Number(shares) * prices[sec.symbol].price) : "—"}</span> · cost{" "}
           <span className="num text-fg">{money(Number(shares) * Number(cost))}</span>
         </div>
       )}
