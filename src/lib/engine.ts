@@ -195,7 +195,7 @@ function compoundAnswer(q: string): string {
     "|---:|---:|---:|---:|",
     ...pick.map((r) => `| ${r.year} | ${money(r.contributed, { decimals: 0 })} | ${money(r.interest, { decimals: 0 })} | **${money(r.balance, { decimals: 0 })}** |`),
     "",
-    `After ${years} years, **${pct(last.interest / last.balance, 0, false)} of your balance is growth**, not money you put in.`,
+    `After ${years} years, **${pct(last.balance > 0 ? last.interest / last.balance : 0, 0, false)} of your balance is growth**, not money you put in.`,
     "",
     "### Three levers",
     "1. **Time** — starting 10 years earlier can roughly double the outcome.",
