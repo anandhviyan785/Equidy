@@ -169,7 +169,7 @@ function compoundAnswer(q: string): string {
   const rateM = q.match(/(\d+(?:\.\d+)?)\s?%/);
   const yearsM = q.match(/(\d+)\s?(years|yrs|year)/i);
   const monthlyM = q.match(/\$?\s?(\d[\d,]*)\s?(?:\/|per|a|each)\s?month/i);
-  const rate = rateM ? parseFloat(rateM[1]) / 100 : 0.07;
+  const rate = rateM ? Math.min(1, parseFloat(rateM[1]) / 100) : 0.07; // cap at 100%/yr: absurd rates overflow to Infinity and print "NaN%"
   const years = yearsM ? Math.min(100, Math.max(1, parseInt(yearsM[1], 10))) : 30; // "0 years" would leave no rows to summarise
   const monthly = monthlyM ? parseFloat(monthlyM[1].replace(/,/g, "")) : 500;
   // What is left once the other figures are removed holds the starting amount, which may be $0.
