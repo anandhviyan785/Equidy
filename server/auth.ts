@@ -366,10 +366,12 @@ authRouter.post("/delete", asyncHandler(async (req, res) => {
   }
   if (!user) return void res.status(401).json({ error: "Please sign in to continue." });
   try {
-    await markUserDeleted(user.id);
+    // Delete first, tombstone last: if a step fails the session stays valid so the user can retry
+    // (the deletes are idempotent). Tombstoning first locked them out with their data half-deleted.
     await deleteUserData(user.id);
     if (user.provider === "email") await deleteAccount(user.id.replace(/^email:/, ""));
     if (user.provider === "clerk") await deleteClerkUser(user.id.replace(/^clerk:/, ""));
+    await markUserDeleted(user.id);
     setCookie(res, SESSION_COOKIE, "", { maxAge: 0 });
     res.json({ ok: true });
   } catch (err) {
