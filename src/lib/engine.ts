@@ -200,7 +200,7 @@ function compoundAnswer(q: string): string {
     "### Three levers",
     "1. **Time** — starting 10 years earlier can roughly double the outcome.",
     "2. **Rate** — fees matter: a 1% annual fee can consume ~25% of a 30-year result.",
-    `3. **Consistency** — regular contributions keep feeding the engine. The **Rule of 72** says money doubles in ≈ 72 ÷ rate years (≈${(72 / (rate * 100)).toFixed(1)} years at ${pct(rate, 1, false)}).`,
+    `3. **Consistency** — regular contributions keep feeding the engine. The **Rule of 72** says money doubles in ≈ 72 ÷ rate years (${rate > 0 ? `≈${(72 / (rate * 100)).toFixed(1)} years at ${pct(rate, 1, false)}` : "it never doubles at 0%"}).`,
     "",
     "Try different numbers in **Research → Compound calculator**.",
   ].join("\n");
