@@ -372,6 +372,9 @@ authRouter.post("/delete", asyncHandler(async (req, res) => {
     if (user.provider === "email") await deleteAccount(user.id.replace(/^email:/, ""));
     if (user.provider === "clerk") await deleteClerkUser(user.id.replace(/^clerk:/, ""));
     await markUserDeleted(user.id);
+    // A save from another tab could have re-created data between the first delete and the tombstone.
+    // Sessions are rejected from here on, so this second pass closes that window.
+    await deleteUserData(user.id);
     setCookie(res, SESSION_COOKIE, "", { maxAge: 0 });
     res.json({ ok: true });
   } catch (err) {
