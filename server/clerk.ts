@@ -45,5 +45,16 @@ export async function deleteClerkUser(id: string): Promise<void> {
   const secretKey = getEnv("CLERK_SECRET_KEY");
   if (!secretKey) return;
   const { createClerkClient } = await import("@clerk/backend");
-  await createClerkClient({ secretKey }).users.deleteUser(id);
+  try {
+    await createClerkClient({ secretKey }).users.deleteUser(id);
+  } catch (err) {
+    // Already gone (e.g. a previous attempt deleted it, then a later step failed): deletion is idempotent.
+    if (isClerkNotFound(err)) return;
+    throw err;
+  }
+}
+
+function isClerkNotFound(err: unknown): boolean {
+  const e = err as { status?: number; errors?: { code?: string }[] } | null;
+  return e?.status === 404 || !!e?.errors?.some((x) => x.code === "resource_not_found");
 }
