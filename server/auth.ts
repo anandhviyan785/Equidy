@@ -379,7 +379,7 @@ authRouter.post("/delete", asyncHandler(async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     console.error("[equidy] account deletion failed:", err);
-    await reportError(err, "POST /api/auth/delete");
+    void reportError(err, "POST /api/auth/delete");
     const status = err instanceof AccountError ? err.status : 500;
     res.status(status).json({ error: err instanceof AccountError ? err.message : "We couldn't delete your account. Please try again." });
   }
