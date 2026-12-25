@@ -54,6 +54,12 @@ export async function deleteClerkUser(id: string): Promise<void> {
   }
 }
 
+/** True when Clerk itself rejected the token or user (a bad sign-in), as opposed to an outage or misconfiguration. */
+export function isClerkRejection(err: unknown): boolean {
+  const e = err as { name?: string; reason?: unknown } | null;
+  return e?.name === "TokenVerificationError" || (e != null && typeof e.reason === "string") || isClerkNotFound(err);
+}
+
 function isClerkNotFound(err: unknown): boolean {
   const e = err as { status?: number; errors?: { code?: string }[] } | null;
   return e?.status === 404 || !!e?.errors?.some((x) => x.code === "resource_not_found");

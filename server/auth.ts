@@ -6,7 +6,7 @@ import { passwordResetAvailable, requestPasswordReset, resetPassword } from "./p
 import { linkOAuthUser } from "./oauthLink.js";
 import { appUrl, getEnv } from "./env.js";
 import { deleteUserData, hasUserData } from "./userdata.js";
-import { clerkEnabled, deleteClerkUser, verifyClerkUser } from "./clerk.js";
+import { clerkEnabled, deleteClerkUser, isClerkRejection, verifyClerkUser } from "./clerk.js";
 import { sendWelcomeEmail } from "./email.js";
 import { reportError } from "./monitoring.js";
 import { asyncHandler } from "./async.js";
@@ -340,8 +340,14 @@ authRouter.post("/clerk", express.json(), async (req, res) => {
     }
     res.json({ user });
   } catch (err) {
-    console.warn("[equidy] Clerk sign-in rejected:", (err as Error).message);
-    res.status(401).json({ error: "We couldn't complete sign-in. Please try again." });
+    if (isClerkRejection(err)) {
+      console.warn("[equidy] Clerk sign-in rejected:", (err as Error).message);
+      return void res.status(401).json({ error: "We couldn't complete sign-in. Please try again." });
+    }
+    // Not a bad token: Clerk is down, misconfigured, or SESSION_SECRET is missing. Make it visible.
+    console.error("[equidy] Clerk sign-in failed:", err);
+    await reportError(err, "POST /api/auth/clerk");
+    res.status(503).json({ error: "Sign-in is temporarily unavailable. Please try again shortly." });
   }
 });
 
