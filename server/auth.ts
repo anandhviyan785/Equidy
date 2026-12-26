@@ -377,10 +377,17 @@ authRouter.post("/delete", asyncHandler(async (req, res) => {
     await deleteUserData(user.id);
     if (user.provider === "email") await deleteAccount(user.id.replace(/^email:/, ""));
     if (user.provider === "clerk") await deleteClerkUser(user.id.replace(/^clerk:/, ""));
-    await markUserDeleted(user.id);
-    // A save from another tab could have re-created data between the first delete and the tombstone.
-    // Sessions are rejected from here on, so this second pass closes that window.
-    await deleteUserData(user.id);
+    // The account is gone at this point, so the cleanup below is best-effort: failing it must not report
+    // the deletion as failed (a retry would 401 or re-run a finished deletion). Log and report instead.
+    try {
+      await markUserDeleted(user.id);
+      // A save from another tab could have re-created data between the first delete and the tombstone.
+      // Sessions are rejected from here on, so this second pass closes that window.
+      await deleteUserData(user.id);
+    } catch (cleanupErr) {
+      console.error("[equidy] post-deletion cleanup failed:", cleanupErr);
+      await reportError(cleanupErr, "POST /api/auth/delete post-deletion cleanup");
+    }
     setCookie(res, SESSION_COOKIE, "", { maxAge: 0 });
     res.json({ ok: true });
   } catch (err) {
