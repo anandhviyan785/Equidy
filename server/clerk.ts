@@ -54,10 +54,25 @@ export async function deleteClerkUser(id: string): Promise<void> {
   }
 }
 
+/** Reasons Clerk gives when the token itself is bad (as opposed to key/JWKS outages or misconfiguration). */
+const BAD_TOKEN_REASONS: ReadonlySet<string> = new Set([
+  "token-expired",
+  "token-invalid",
+  "token-invalid-algorithm",
+  "token-invalid-authorized-parties",
+  "token-invalid-issuer",
+  "token-invalid-signature",
+  "token-not-active-yet",
+  "token-iat-in-the-future",
+  "token-verification-failed",
+  "jwk-kid-mismatch",
+]);
+
 /** True when Clerk itself rejected the token or user (a bad sign-in), as opposed to an outage or misconfiguration. */
 export function isClerkRejection(err: unknown): boolean {
   const e = err as { name?: string; reason?: unknown } | null;
-  return e?.name === "TokenVerificationError" || (e != null && typeof e.reason === "string") || isClerkNotFound(err);
+  if (e?.name === "TokenVerificationError") return typeof e.reason === "string" && BAD_TOKEN_REASONS.has(e.reason);
+  return isClerkNotFound(err);
 }
 
 function isClerkNotFound(err: unknown): boolean {

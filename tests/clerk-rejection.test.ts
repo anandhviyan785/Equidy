@@ -7,6 +7,17 @@ describe("isClerkRejection", () => {
     expect(isClerkRejection(err)).toBe(true);
   });
 
+  it("does not hide Clerk outages or misconfiguration behind a 401", () => {
+    for (const reason of ["jwk-remote-failed-to-load", "jwk-failed-to-resolve", "secret-key-invalid", "jwk-local-missing"]) {
+      const err = Object.assign(new Error("clerk"), { name: "TokenVerificationError", reason });
+      expect(isClerkRejection(err)).toBe(false);
+    }
+  });
+
+  it("ignores unrelated errors that merely carry a string reason", () => {
+    expect(isClerkRejection(Object.assign(new Error("x"), { reason: "whatever" }))).toBe(false);
+  });
+
   it("treats a missing Clerk user as a rejected sign-in", () => {
     expect(isClerkRejection({ status: 404 })).toBe(true);
   });
